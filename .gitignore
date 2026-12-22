@@ -1,0 +1,8 @@
+/target
+/models
+node_modules
+/ui/dist
+/dist
+*.log
+/src-tauri/gen/schemas
+/dist-models

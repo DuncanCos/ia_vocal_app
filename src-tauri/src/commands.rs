@@ -1,0 +1,182 @@
+//! Commandes appelées par l'interface.
+
+use std::sync::atomic::Ordering;
+use std::sync::Arc;
+
+use ia_vocal_core::audio::{App as Audible, Cable, Device};
+use ia_vocal_core::pipeline::Scope;
+use ia_vocal_core::presets::{Preset, Values};
+use ia_vocal_core::registry::{voices, Voice};
+use ia_vocal_core::settings::Lang;
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, State};
+
+use crate::state::{App, Entry, ModelInfo, Phases, View};
+
+type Shared<'a> = State<'a, Arc<App>>;
+type Reply<T> = Result<T, String>;
+
+fn text(e: impl std::fmt::Display) -> String {
+    format!("{e:#}")
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Chain {
+    Mic,
+    Listen,
+}
+
+impl From<Chain> for Scope {
+    fn from(c: Chain) -> Self {
+        match c {
+            Chain::Mic => Scope::Mic,
+            Chain::Listen => Scope::Listen,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct Snapshot {
+    view: View,
+    presets: Vec<Preset>,
+    phases: Phases,
+    models: Vec<ModelInfo>,
+    lines: Vec<Entry>,
+    voices: [Vec<Voice>; 2],
+    platform: &'static str,
+    version: String,
+}
+
+#[tauri::command]
+pub fn snapshot(app: Shared, handle: AppHandle) -> Snapshot {
+    Snapshot {
+        view: app.view(),
+        presets: app.presets(),
+        phases: app.phases(),
+        models: app.models(),
+        lines: app.lines(),
+        voices: [voices(Lang::En), voices(Lang::Ru)],
+        platform: std::env::consts::OS,
+        version: handle.package_info().version.to_string(),
+    }
+}
+
+#[tauri::command]
+pub fn update(app: Shared, patch: Values) -> Reply<()> {
+    app.update(patch).map_err(text)
+}
+
+#[tauri::command]
+pub fn toggle(app: Shared, scope: Chain) {
+    app.toggle(scope.into());
+}
+
+/// Bouton « maintenir pour parler ».
+#[tauri::command]
+pub fn talk(app: Shared, on: bool) {
+    app.engine.talk.store(on, Ordering::Relaxed);
+}
+
+/// Niveaux sonores, lus par l'interface seulement quand elle est visible :
+/// (micro, quelqu'un parle, écoute, quelqu'un parle).
+#[tauri::command]
+pub fn levels(app: Shared) -> (f32, bool, f32, bool) {
+    let (mic, listen) = (&app.engine.mic_meter, &app.engine.listen_meter);
+    (
+        mic.level.get(),
+        mic.speaking.load(Ordering::Relaxed),
+        listen.level.get(),
+        listen.speaking.load(Ordering::Relaxed),
+    )
+}
+
+#[derive(Serialize)]
+pub struct Devices {
+    inputs: Vec<Device>,
+    outputs: Vec<Device>,
+    cable: Cable,
+    cable_at_login: Option<bool>,
+}
+
+// « async » : hors du fil de l'interface, le système audio peut être lent.
+#[tauri::command(async)]
+pub fn devices(app: Shared) -> Reply<Devices> {
+    let cable = app.cable(); // d'abord : le crée s'il manque
+    Ok(Devices {
+        inputs: app.audio.inputs().map_err(text)?,
+        outputs: app.audio.outputs().map_err(text)?,
+        cable,
+        cable_at_login: app.audio.cable_at_login(),
+    })
+}
+
+#[tauri::command(async)]
+pub fn set_cable_at_login(app: Shared, on: bool) -> Reply<()> {
+    app.audio.set_cable_at_login(on).map_err(text)
+}
+
+#[tauri::command(async)]
+pub fn apps(app: Shared) -> Reply<Vec<Audible>> {
+    app.audio.apps().map_err(text)
+}
+
+#[tauri::command]
+pub fn choose_app(app: Shared, exe: String, pid: u32) -> Reply<()> {
+    app.choose_app(&exe, pid).map_err(text)
+}
+
+#[tauri::command]
+pub fn apply_preset(app: Shared, name: String) -> Reply<()> {
+    app.apply_preset(&name).map_err(text)
+}
+
+#[tauri::command]
+pub fn save_preset(app: Shared, name: String) -> Reply<Vec<Preset>> {
+    app.save_preset(&name).map_err(text)?;
+    Ok(app.presets())
+}
+
+#[tauri::command]
+pub fn delete_preset(app: Shared, name: String) -> Reply<Vec<Preset>> {
+    app.delete_preset(&name).map_err(text)?;
+    Ok(app.presets())
+}
+
+#[tauri::command]
+pub fn download(app: Shared, keys: Vec<String>, then: Vec<Chain>) -> Reply<()> {
+    app.download(keys, then.into_iter().map(Scope::from).collect()).map_err(text)
+}
+
+#[tauri::command]
+pub fn cancel_download(app: Shared) {
+    app.cancel_download();
+}
+
+/// Pages que l'interface a le droit d'ouvrir dans le navigateur.
+#[tauri::command]
+pub fn open_page(handle: AppHandle, page: &str) -> Reply<()> {
+    use tauri_plugin_opener::OpenerExt;
+    let url = match page {
+        "vbcable" => "https://vb-audio.com/Cable/",
+        _ => return Err(format!("page inconnue : {page}")),
+    };
+    handle.opener().open_url(url, None::<&str>).map_err(text)
+}
+
+/// Démarrage avec la session : change (si demandé) puis rend l'état réel.
+#[tauri::command]
+pub fn autostart(on: Option<bool>) -> Reply<bool> {
+    #[cfg(desktop)]
+    {
+        if let Some(on) = on {
+            crate::autostart::set(on).map_err(text)?;
+        }
+        Ok(crate::autostart::enabled())
+    }
+    #[cfg(mobile)]
+    {
+        let _ = on;
+        Err("sans objet sur mobile".into())
+    }
+}

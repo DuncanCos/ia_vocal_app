@@ -1,0 +1,378 @@
+//! Les deux chaînes de traitement :
+//!   ma voix : micro -> VAD -> reconnaissance -> traduction -> synthèse -> sortie
+//!   écoute  : application -> débruiteur + VAD -> reconnaissance + voix -> traduction -> sous-titre
+//!
+//! Un fil par étage, reliés par des files : la capture n'est jamais bloquée et
+//! l'ordre des phrases est conservé.
+
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::Arc;
+use std::thread::JoinHandle;
+use std::time::Instant;
+
+use anyhow::{anyhow, Result};
+use crossbeam_channel::{bounded, unbounded, Receiver, Sender};
+use parking_lot::Mutex;
+
+use crate::audio::{Backend, Frame, Framer, KeyPoller, Level, Sink, Source, Target};
+use crate::models::{ListenModels, MicModels, Models};
+use crate::pipeline::{ms, worker, AudioChunk, Emit, Event, Scope, Segment, SttItem};
+use crate::registry as reg;
+use crate::settings::{Settings, VadConfig};
+use crate::stt::SttSession;
+use crate::text::detect_lang;
+use crate::translation::Translator;
+use crate::vad::Segmenter;
+use crate::voices::VoiceTracker;
+
+const VOICE_THRESHOLD: f32 = 0.5;
+
+/// État partagé d'une chaîne, lu par l'interface.
+#[derive(Clone, Default)]
+pub struct Meter {
+    pub level: Level,
+    pub speaking: Arc<AtomicBool>,
+}
+
+struct Running {
+    stop: Arc<AtomicBool>,
+    source: Box<dyn Source>,
+    sink: Option<Arc<dyn Sink>>,
+    threads: Vec<JoinHandle<()>>,
+}
+
+impl Running {
+    fn stop(self) {
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some(sink) = &self.sink {
+            sink.abort(); // débloque une lecture en cours
+        }
+        drop(self.source);
+        for t in self.threads {
+            let _ = t.join();
+        }
+    }
+}
+
+pub struct Engine {
+    models: Arc<Models>,
+    audio: Arc<dyn Backend>,
+    emit: Emit,
+    mic: Mutex<Option<Running>>,
+    listen: Mutex<Option<Running>>,
+    /// Voix reconnues, gardées tant qu'on écoute la même application.
+    voices: Mutex<Option<(Target, Arc<Mutex<VoiceTracker>>)>>,
+    /// Bouton « maintenir pour parler » de l'interface.
+    pub talk: Arc<AtomicBool>,
+    pub mic_meter: Meter,
+    pub listen_meter: Meter,
+}
+
+/// Fil de découpage : trames -> phrases.
+fn segment_thread(
+    mut seg: Segmenter,
+    frames: Receiver<Frame>,
+    out: Sender<SttItem>,
+    stop: Arc<AtomicBool>,
+    speaking: Arc<AtomicBool>,
+) -> std::io::Result<JoinHandle<()>> {
+    worker("decoupage", frames, stop, move |frame| {
+        let on = seg.feed(&frame, &mut |item| {
+            let _ = out.send(item);
+        });
+        speaking.store(on, Ordering::Relaxed);
+        Ok(())
+    })
+}
+
+pub fn translate(translator: &Mutex<Translator>, seg: &mut Segment) -> Result<bool> {
+    let t0 = Instant::now();
+    seg.dst_text = translator.lock().translate(&seg.src_text)?;
+    seg.trad_ms = ms(t0);
+    Ok(!seg.dst_text.is_empty())
+}
+
+/// Sous-titre en français : traduit selon la langue entendue.
+pub fn subtitle(
+    translators: &[(&'static str, Arc<Mutex<Translator>>)],
+    forced: Option<&'static str>,
+    seg: &mut Segment,
+) -> Result<bool> {
+    seg.lang = forced.unwrap_or_else(|| detect_lang(&seg.src_text));
+    match translators.iter().find(|(lang, _)| *lang == seg.lang) {
+        Some((_, t)) => translate(t, seg),
+        None => {
+            seg.dst_text = seg.src_text.clone();
+            Ok(true)
+        }
+    }
+}
+
+/// Vitesse de lecture quand `waiting_ms` d'audio attendent déjà : jusqu'à +25 %.
+pub fn catch_up_speed(speed: f32, waiting_ms: u64) -> f32 {
+    let extra = (waiting_ms as f32 - 2000.0).max(0.0) / 1000.0 * 0.05;
+    speed * (1.0 + extra.min(0.25))
+}
+
+pub fn forced_lang(s: &Settings) -> Option<&'static str> {
+    use crate::settings::HeardLang::*;
+    match s.listen_lang {
+        Auto => None,
+        En => Some("en"),
+        Ru => Some("ru"),
+        Fr => Some("fr"),
+    }
+}
+
+impl Engine {
+    pub fn new(models: impl AsRef<Path>, audio: Arc<dyn Backend>, emit: Emit) -> Self {
+        Self {
+            models: Arc::new(Models::new(models.as_ref())),
+            audio,
+            emit,
+            mic: Mutex::new(None),
+            listen: Mutex::new(None),
+            voices: Mutex::new(None),
+            talk: Arc::default(),
+            mic_meter: Meter::default(),
+            listen_meter: Meter::default(),
+        }
+    }
+
+    pub fn running(&self, scope: Scope) -> bool {
+        self.slot(scope).lock().is_some()
+    }
+
+    /// Message si une capture s'est interrompue d'elle-même.
+    pub fn failed(&self, scope: Scope) -> Option<String> {
+        self.slot(scope).try_lock()?.as_ref()?.source.failed()
+    }
+
+    fn slot(&self, scope: Scope) -> &Mutex<Option<Running>> {
+        match scope {
+            Scope::Mic => &self.mic,
+            Scope::Listen => &self.listen,
+        }
+    }
+
+    pub fn stop(&self, scope: Scope) {
+        let running = self.slot(scope).lock().take();
+        if let Some(r) = running {
+            r.stop();
+            (self.emit)(Event::Stopped { scope });
+        }
+    }
+
+    fn require(&self, keys: &[&'static str]) -> Result<()> {
+        let missing = reg::missing(self.models.dir(), keys);
+        if missing.is_empty() {
+            return Ok(());
+        }
+        let names: Vec<_> = missing.iter().map(|m| m.label).collect();
+        Err(anyhow!("Modèles à télécharger : {}", names.join(", ")))
+    }
+
+    /// Démarre (ou redémarre avec d'autres réglages) la traduction de ma voix.
+    pub fn start_mic(&self, s: &Settings) -> Result<()> {
+        let mut slot = self.mic.lock();
+        if let Some(old) = slot.take() {
+            old.stop();
+        }
+        self.require(&reg::mic_models(s))?;
+        let status = |text: &str| (self.emit)(Event::Status { scope: Scope::Mic, text: text.into() });
+        let models = self.models.mic(s, &status)?;
+        status("Ouverture de l'audio…");
+        let key = if s.ptt { self.audio.key_poller(&s.ptt_key)? } else { None };
+        let text = match (s.ptt, &key) {
+            (false, _) => String::new(),
+            (true, Some(_)) => format!("maintiens « {} » pour parler", s.ptt_key),
+            (true, None) => "touche illisible : utilise le bouton « Maintenir pour parler »".into(),
+        };
+        *slot = Some(self.mic_chain(s, models, key)?);
+        (self.emit)(Event::Started { scope: Scope::Mic, text });
+        Ok(())
+    }
+
+    fn mic_chain(&self, s: &Settings, m: MicModels, key: Option<KeyPoller>) -> Result<Running> {
+        let vad = VadConfig::mic(s);
+        let segmenter = if s.ptt {
+            let talk = self.talk.clone();
+            let pressed = move || talk.load(Ordering::Relaxed) || key.as_ref().is_some_and(|k| k());
+            Segmenter::push_to_talk(&vad, Box::new(pressed), m.live)
+        } else {
+            Segmenter::auto(&vad, &reg::path(self.models.dir(), reg::vad_key(s.vad)), None, m.live)?
+        };
+        let sink = self.audio.open_output(&s.output_device, m.synth.sample_rate(), s.monitor)?;
+
+        let stop = Arc::new(AtomicBool::new(false));
+        let (frame_tx, frame_rx) = bounded(400);
+        let (stt_tx, stt_rx) = unbounded();
+        let (trad_tx, trad_rx) = unbounded::<Segment>();
+        let (tts_tx, tts_rx) = unbounded::<Segment>();
+        let (play_tx, play_rx) = unbounded::<AudioChunk>();
+        let waiting = Arc::new(AtomicU64::new(0));
+
+        let mut stt = m.stt;
+        let mut threads = vec![
+            segment_thread(segmenter, frame_rx, stt_tx, stop.clone(), self.mic_meter.speaking.clone())?,
+            worker("reconnaissance", stt_rx, stop.clone(), move |item| {
+                if let Some(seg) = stt.process(item) {
+                    let _ = trad_tx.send(seg);
+                }
+                Ok(())
+            })?,
+            worker("traduction", trad_rx, stop.clone(), move |mut seg| {
+                if translate(&m.translator, &mut seg)? {
+                    let _ = tts_tx.send(seg);
+                }
+                Ok(())
+            })?,
+        ];
+        let (voice, speed, catch_up) = (s.voice().to_string(), s.speed, s.catch_up);
+        let queued = waiting.clone();
+        threads.push(worker("synthese", tts_rx, stop.clone(), move |seg| {
+            let rate = || if catch_up { catch_up_speed(speed, queued.load(Ordering::Relaxed)) } else { speed };
+            m.synth.process(seg, &voice, &rate, &mut |chunk| {
+                queued.fetch_add(chunk.millis(), Ordering::Relaxed);
+                let _ = play_tx.send(chunk);
+            });
+            Ok(())
+        })?);
+        let (emit, out, halted) = (self.emit.clone(), sink.clone(), stop.clone());
+        threads.push(worker("lecture", play_rx, stop.clone(), move |chunk: AudioChunk| {
+            if let Some(seg) = &chunk.first_of {
+                emit(Event::Line { scope: Scope::Mic, line: seg.line() });
+            }
+            let played = out.play(&chunk.samples, chunk.sample_rate);
+            waiting.fetch_sub(chunk.millis(), Ordering::Relaxed);
+            if halted.load(Ordering::Relaxed) { Ok(()) } else { played }
+        })?);
+        self.finish(stop, threads, Some(sink), || {
+            self.audio.open_mic(&s.input_device, Framer::new(frame_tx, self.mic_meter.level.clone()))
+        })
+    }
+
+    /// Ouvre la capture en dernier ; en cas d'échec, arrête les fils déjà lancés.
+    fn finish(
+        &self,
+        stop: Arc<AtomicBool>,
+        threads: Vec<JoinHandle<()>>,
+        sink: Option<Arc<dyn Sink>>,
+        open: impl FnOnce() -> Result<Box<dyn Source>>,
+    ) -> Result<Running> {
+        match open() {
+            Ok(source) => Ok(Running { stop, source, sink, threads }),
+            Err(e) => {
+                stop.store(true, Ordering::Relaxed);
+                for t in threads {
+                    let _ = t.join();
+                }
+                Err(e)
+            }
+        }
+    }
+
+    /// Démarre l'écoute. `reset_voices` : oublie les voix déjà reconnues.
+    pub fn start_listen(&self, s: &Settings, target: &Target, reset_voices: bool) -> Result<()> {
+        let mut slot = self.listen.lock();
+        if let Some(old) = slot.take() {
+            old.stop();
+        }
+        self.require(&reg::listen_models(s))?;
+        let status = |text: &str| (self.emit)(Event::Status { scope: Scope::Listen, text: text.into() });
+        let models = self.models.listen(s, &status)?;
+        let tracker = {
+            let mut voices = self.voices.lock();
+            if reset_voices || voices.as_ref().is_none_or(|(t, _)| t != target) {
+                *voices = Some((target.clone(), Arc::new(Mutex::new(VoiceTracker::new(VOICE_THRESHOLD)))));
+            }
+            voices.as_ref().map(|(_, t)| t.clone())
+        };
+        status("Ouverture de la capture…");
+        *slot = Some(self.listen_chain(s, target, models, tracker)?);
+        let text = if target.exe.is_empty() { "tout le PC".into() } else { target.exe.clone() };
+        (self.emit)(Event::Started { scope: Scope::Listen, text });
+        Ok(())
+    }
+
+    fn listen_chain(
+        &self,
+        s: &Settings,
+        target: &Target,
+        m: ListenModels,
+        tracker: Option<Arc<Mutex<VoiceTracker>>>,
+    ) -> Result<Running> {
+        let segmenter =
+            Segmenter::auto(&VadConfig::listen(s), &reg::path(self.models.dir(), "silero"), m.denoiser, false)?;
+        let stop = Arc::new(AtomicBool::new(false));
+        let (frame_tx, frame_rx) = bounded(400);
+        let (stt_tx, stt_rx) = unbounded();
+        let (trad_tx, trad_rx) = unbounded::<Segment>();
+        let voices = m.embedder.zip(tracker);
+        let mut stt = m.stt;
+        let (translators, forced, emit) = (m.translators, forced_lang(s), self.emit.clone());
+        let threads = vec![
+            segment_thread(segmenter, frame_rx, stt_tx, stop.clone(), self.listen_meter.speaking.clone())?,
+            worker("ecoute-reconnaissance", stt_rx, stop.clone(), move |item| {
+                if let Some(seg) = recognize_with_voice(&mut stt, voices.as_ref(), item) {
+                    let _ = trad_tx.send(seg);
+                }
+                Ok(())
+            })?,
+            worker("ecoute-traduction", trad_rx, stop.clone(), move |mut seg| {
+                if subtitle(&translators, forced, &mut seg)? {
+                    emit(Event::Line { scope: Scope::Listen, line: seg.line() });
+                }
+                Ok(())
+            })?,
+        ];
+        self.finish(stop, threads, None, || {
+            self.audio.open_app(target, Framer::new(frame_tx, self.listen_meter.level.clone()))
+        })
+    }
+}
+
+type Voices = (Arc<crate::voices::SpeakerEmbedder>, Arc<Mutex<VoiceTracker>>);
+
+/// Transcrit et reconnaît la voix en parallèle (aucun délai ajouté) ; la voix
+/// est attribuée ensuite, donc toujours dans l'ordre des phrases.
+pub fn recognize_with_voice(stt: &mut SttSession, voices: Option<&Voices>, item: SttItem) -> Option<Segment> {
+    let (Some((embedder, tracker)), SttItem::Segment(seg)) = (voices, &item) else {
+        return stt.process(item);
+    };
+    let audio = seg.audio.clone();
+    std::thread::scope(|scope| {
+        let embedding = scope.spawn(|| embedder.embed(&audio));
+        let seg = stt.process(item);
+        let embedding = embedding.join();
+        let mut seg = seg?;
+        match embedding {
+            Ok(Ok(e)) => seg.voice = tracker.lock().assign(&e, seg.seconds()),
+            Ok(Err(e)) => log::warn!("{e:#}"),
+            Err(_) => log::warn!("empreinte vocale interrompue"),
+        }
+        Some(seg)
+    })
+}
+
+
+impl Drop for Engine {
+    fn drop(&mut self) {
+        self.stop(Scope::Mic);
+        self.stop(Scope::Listen);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn catch_up_is_bounded() {
+        assert_eq!(catch_up_speed(1.0, 0), 1.0);
+        assert_eq!(catch_up_speed(1.0, 2000), 1.0);
+        assert!((catch_up_speed(1.0, 4000) - 1.1).abs() < 1e-6);
+        assert!((catch_up_speed(1.2, 60_000) - 1.5).abs() < 1e-6);
+    }
+}

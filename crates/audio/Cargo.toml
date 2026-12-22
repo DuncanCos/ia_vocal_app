@@ -1,0 +1,29 @@
+[package]
+name = "ia-vocal-audio"
+description = "Audio d'IA Vocal : micro, micro virtuel, capture d'application, push-to-talk"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+log.workspace = true
+ia-vocal-core = { path = "../core" }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+libpulse-binding = "2.30"
+libpulse-simple-binding = "2.29"
+
+[dev-dependencies]
+crossbeam-channel = "0.5"
+
+[target.'cfg(windows)'.dependencies]
+wasapi = "0.28"
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_System_Threading",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
+] }

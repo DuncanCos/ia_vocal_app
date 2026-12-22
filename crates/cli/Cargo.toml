@@ -1,0 +1,21 @@
+[package]
+name = "ia-vocal-cli"
+description = "IA Vocal en ligne de commande : essais hors ligne et traduction en direct"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "ia-vocal-cli"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+log.workspace = true
+serde_json.workspace = true
+ia-vocal-core = { path = "../core" }
+ia-vocal-audio = { path = "../audio" }
+clap = { version = "4", features = ["derive"] }
+env_logger = { version = "0.11", default-features = false }
+hound = "3"
+parking_lot = "0.12"

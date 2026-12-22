@@ -1,0 +1,156 @@
+// Commandes et événements du programme (src-tauri/src/commands.rs, state.rs).
+import { invoke as tauriInvoke, isTauri } from "@tauri-apps/api/core";
+import { listen as tauriListen } from "@tauri-apps/api/event";
+import { mock } from "./mock";
+
+export type Scope = "mic" | "listen";
+export type Lang = "en" | "ru";
+
+export interface Settings {
+  lang: Lang;
+  voice_en: string;
+  voice_ru: string;
+  speed: number;
+  stt: "parakeet" | "nemotron" | "canary";
+  vad: "silero" | "ten";
+  threshold: number;
+  silence_ms: number;
+  ptt: boolean;
+  ptt_key: string;
+  catch_up: boolean;
+  monitor: boolean;
+  input_device: string;
+  output_device: string;
+  listen_target: string;
+  listen_lang: "auto" | "en" | "ru" | "fr";
+  listen_silence_ms: number;
+  overlay: boolean;
+  overlay_top: boolean;
+  overlay_margin: number;
+  voices: boolean;
+  denoise: boolean;
+}
+
+export interface View {
+  settings: Settings;
+  preset: string | null;
+  needed_mic: string[];
+  needed_listen: string[];
+}
+
+export interface Preset {
+  name: string;
+  description: string;
+  builtin: boolean;
+}
+
+export interface Phase {
+  kind: "idle" | "busy" | "running" | "error";
+  text: string;
+}
+export type Phases = Record<Scope, Phase>;
+
+export interface Line {
+  id: number;
+  src: string;
+  dst: string;
+  lang: string;
+  voice: number | null;
+  stt_ms: number;
+  trad_ms: number;
+  tts_ms: number;
+  latency_ms: number;
+}
+export interface Entry {
+  scope: Scope;
+  line: Line;
+}
+
+export interface ModelInfo {
+  key: string;
+  label: string;
+  size: number;
+  license: string;
+  installed: boolean;
+}
+
+export interface Voice {
+  id: string;
+  label: string;
+  model: string;
+}
+
+export interface Snapshot {
+  view: View;
+  presets: Preset[];
+  phases: Phases;
+  models: ModelInfo[];
+  lines: Entry[];
+  voices: [Voice[], Voice[]];
+  platform: string;
+  version: string;
+}
+
+export interface Device {
+  id: string;
+  name: string;
+}
+export interface Devices {
+  inputs: Device[];
+  outputs: Device[];
+  cable: { ready: boolean; mic: string };
+  cable_at_login: boolean | null;
+}
+export interface AudibleApp {
+  exe: string;
+  pid: number;
+  label: string;
+}
+
+export interface Download {
+  active: boolean;
+  label: string;
+  done: number;
+  total: number;
+  unpacking: boolean;
+  error: string | null;
+}
+
+export interface Events {
+  phases: Phases;
+  line: Entry;
+  settings: View;
+  models: ModelInfo[];
+  download: Download;
+  "need-models": Scope;
+}
+
+// Hors de l'application (navigateur, captures d'écran) : données factices.
+const invoke = <T>(cmd: string, args?: Record<string, unknown>): Promise<T> =>
+  isTauri() ? tauriInvoke<T>(cmd, args) : (mock.invoke(cmd, args) as Promise<T>);
+
+/** Abonnement ; rend la fonction de désabonnement. */
+export function on<K extends keyof Events>(name: K, f: (payload: Events[K]) => void): () => void {
+  if (!isTauri()) return mock.on(name, f as (p: unknown) => void);
+  const off = tauriListen<Events[K]>(name, (e) => f(e.payload));
+  return () => void off.then((stop) => stop());
+}
+
+export const api = {
+  snapshot: () => invoke<Snapshot>("snapshot"),
+  update: (patch: Partial<Settings>) => invoke<void>("update", { patch }),
+  toggle: (scope: Scope) => invoke<void>("toggle", { scope }),
+  talk: (on: boolean) => invoke<void>("talk", { on }),
+  levels: () => invoke<[number, boolean, number, boolean]>("levels"),
+  devices: () => invoke<Devices>("devices"),
+  setCableAtLogin: (on: boolean) => invoke<void>("set_cable_at_login", { on }),
+  apps: () => invoke<AudibleApp[]>("apps"),
+  chooseApp: (exe: string, pid: number) => invoke<void>("choose_app", { exe, pid }),
+  applyPreset: (name: string) => invoke<void>("apply_preset", { name }),
+  savePreset: (name: string) => invoke<Preset[]>("save_preset", { name }),
+  deletePreset: (name: string) => invoke<Preset[]>("delete_preset", { name }),
+  download: (keys: string[], then: Scope[]) => invoke<void>("download", { keys, then }),
+  cancelDownload: () => invoke<void>("cancel_download"),
+  openPage: (page: "vbcable") => invoke<void>("open_page", { page }),
+  autostart: (on: boolean | null) => invoke<boolean>("autostart", { on }),
+};

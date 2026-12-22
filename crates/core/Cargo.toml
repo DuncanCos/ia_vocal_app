@@ -1,0 +1,29 @@
+[package]
+name = "ia-vocal-core"
+description = "Cœur d'IA Vocal : VAD, reconnaissance, traduction, synthèse et enchaînement des étages"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+log.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sentencepiece-rs = "0.2.2"
+# Liaison statique sur PC (un seul exécutable), partagée d'office sur Android.
+# 1.x et pas 2.x : la 2.0 a retiré espeak-ng (GPLv3), indispensable aux voix Piper
+# et Inflect. Passer en 2.x demanderait un convertisseur texte -> phonèmes externe.
+sherpa-onnx = "=1.13.8"
+# `ort` n'embarque pas son propre ONNX Runtime : il utilise celui de
+# sherpa-onnx (voir ort_shared.rs). api-24 <= 1.28 (version de sherpa-onnx 1.13.8).
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "alternative-backend", "api-24"] }
+crossbeam-channel = "0.5"
+parking_lot = "0.12"
+ureq = "3"
+sha2 = "0.10"
+tar = "0.4"
+bzip2 = "0.6"
+
+[dev-dependencies]
+hound = "3"
