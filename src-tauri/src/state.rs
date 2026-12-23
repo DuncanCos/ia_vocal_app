@@ -3,7 +3,7 @@
 //! Les démarrages et arrêts passent par un seul fil (`control`), dans l'ordre.
 //! L'interface et l'icône de notification passent par les mêmes fonctions.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Arc;
@@ -60,26 +60,46 @@ pub struct View {
     pub preset: Option<String>,
     pub needed_mic: Vec<&'static str>,
     pub needed_listen: Vec<&'static str>,
+    /// Modèles que chaque préréglage demanderait pour ma voix.
+    pub preset_models: BTreeMap<String, Vec<&'static str>>,
 }
 
 #[derive(Clone, Serialize)]
 pub struct ModelInfo {
     key: &'static str,
     label: &'static str,
+    group: &'static str,
+    about: &'static str,
     size: u64,
     license: &'static str,
     installed: bool,
+    /// Place occupée sur le disque.
+    disk: u64,
 }
 
 #[derive(Clone, Serialize)]
 pub struct Download {
     pub active: bool,
-    pub label: String,
+    /// Modèle en cours, et ceux qui attendent.
+    pub key: &'static str,
+    pub label: &'static str,
+    pub queue: Vec<&'static str>,
     /// Octets reçus et attendus, tous modèles confondus.
     pub done: u64,
     pub total: u64,
     pub unpacking: bool,
     pub error: Option<String>,
+}
+
+/// File de téléchargement : un modèle à la fois.
+#[derive(Default)]
+struct Queue {
+    current: &'static str,
+    waiting: VecDeque<&'static registry::Model>,
+    total: u64,
+    /// À démarrer une fois tout reçu.
+    then: Vec<Scope>,
+    cancel: Arc<AtomicBool>,
 }
 
 /// Ce que les fils du moteur peuvent toucher.
@@ -154,7 +174,7 @@ pub struct App {
     config: PathBuf,
     models: PathBuf,
     jobs: Sender<Job>,
-    download: Mutex<Option<Arc<AtomicBool>>>,
+    download: Mutex<Option<Queue>>,
     /// Montre les sous-titres flottants jusque-là, pour en régler la place.
     preview: Mutex<Option<Instant>>,
 }
@@ -200,8 +220,11 @@ impl App {
 
     pub fn view(&self) -> View {
         let settings = self.settings();
+        let list = self.presets();
+        let models = |p: &Preset| presets::apply(&settings, &p.values).map(|s| registry::mic_models(&s)).unwrap_or_default();
         View {
-            preset: self.presets().into_iter().find(|p| presets::matches(&p.values, &settings)).map(|p| p.name),
+            preset: list.iter().find(|p| presets::matches(&p.values, &settings)).map(|p| p.name.clone()),
+            preset_models: list.iter().map(|p| (p.name.clone(), models(p))).collect(),
             needed_mic: registry::mic_models(&settings),
             needed_listen: registry::listen_models(&settings),
             settings,
@@ -284,12 +307,10 @@ impl App {
     }
 
     pub fn models(&self) -> Vec<ModelInfo> {
-        let info = |m: &registry::Model| ModelInfo {
-            key: m.key,
-            label: m.label,
-            size: m.size,
-            license: m.license,
-            installed: m.installed(&self.models),
+        let info = |m: &registry::Model| {
+            let (group, about) = m.notes();
+            let (installed, disk) = (m.installed(&self.models), m.disk(&self.models));
+            ModelInfo { key: m.key, label: m.label, group, about, size: m.size, license: m.license, installed, disk }
         };
         registry::MODELS.iter().map(info).collect()
     }
@@ -393,63 +414,112 @@ impl App {
     }
 
     // ------------------------------------------------------- téléchargements
-    /// Installe les modèles absents, puis démarre `then`.
+    /// Met les modèles absents dans la file, puis démarre `then` à la fin.
     pub fn download(self: &Arc<Self>, keys: Vec<String>, then: Vec<Scope>) -> Result<()> {
         let mut slot = self.download.lock();
-        if slot.is_some() {
-            return Err(anyhow!("un téléchargement est déjà en cours"));
+        let first = slot.is_none();
+        let queue = slot.get_or_insert_with(Queue::default);
+        for m in registry::MODELS.iter().filter(|m| keys.iter().any(|k| k == m.key)) {
+            if !m.installed(&self.models) && queue.current != m.key && !queue.waiting.contains(&m) {
+                queue.total += m.size;
+                queue.waiting.push_back(m);
+            }
         }
-        let wanted: Vec<_> =
-            registry::MODELS.iter().filter(|m| keys.iter().any(|k| k == m.key) && !m.installed(&self.models)).collect();
-        let cancel = Arc::new(AtomicBool::new(false));
-        *slot = Some(cancel.clone());
-        drop(slot);
-        let app = self.clone();
-        std::thread::Builder::new().name("telechargement".into()).spawn(move || {
-            let total = wanted.iter().map(|m| m.size).sum();
-            let mut before = 0;
-            let mut error = None;
-            let mut shown = Instant::now() - SETTLE;
-            for m in &wanted {
-                let result = download::install(m, &app.models, &|| cancel.load(Ordering::Relaxed), &mut |done, _, un| {
-                    if un || shown.elapsed() > Duration::from_millis(150) {
-                        shown = Instant::now();
-                        let state = Download {
-                            active: true,
-                            label: m.label.into(),
-                            done: before + done,
-                            total,
-                            unpacking: un,
-                            error: None,
-                        };
-                        app.ui.send("download", state);
-                    }
-                });
-                if let Err(e) = result {
-                    log::error!("{e:#}");
-                    let cancelled = cancel.load(Ordering::Relaxed);
-                    error = Some(if cancelled { "Téléchargement annulé.".into() } else { format!("{e:#}.") });
-                    break;
-                }
-                before += m.size;
-                app.ui.send("models", app.models());
+        queue.then.extend(then);
+        if first {
+            let app = self.clone();
+            let thread = std::thread::Builder::new().name("telechargement".into()).spawn(move || app.fetch_all());
+            if let Err(e) = thread {
+                *slot = None;
+                return Err(e.into());
             }
-            *app.download.lock() = None;
-            let ok = error.is_none();
-            let done = Download { active: false, label: String::new(), done: before, total, unpacking: false, error };
-            app.ui.send("download", done);
-            if ok {
-                for scope in then {
-                    let _ = app.jobs.send(Job::Start(scope));
-                }
-            }
-        })?;
+        }
         Ok(())
     }
 
-    pub fn cancel_download(&self) {
-        if let Some(cancel) = &*self.download.lock() {
-            cancel.store(true, Ordering::Relaxed);
+    fn fetch_all(&self) {
+        let mut before = 0;
+        let mut error = None;
+        let mut then = Vec::new();
+        loop {
+            let (m, cancel) = {
+                let mut slot = self.download.lock();
+                let Some(queue) = slot.as_mut() else { break };
+                let Some(m) = queue.waiting.pop_front() else {
+                    then = std::mem::take(&mut queue.then);
+                    *slot = None; // sous le même verrou : rien ne s'ajoute à une file finie
+                    break;
+                };
+                queue.current = m.key;
+                (m, queue.cancel.clone())
+            };
+            let mut shown = None::<Instant>;
+            let mut show = |done, _, unpacking| {
+                if unpacking || shown.is_none_or(|t| t.elapsed() > Duration::from_millis(150)) {
+                    shown = Some(Instant::now());
+                    self.progress(m, before + done, unpacking);
+                }
+            };
+            show(0, 0, false);
+            if let Err(e) = download::install(m, &self.models, &|| cancel.load(Ordering::Relaxed), &mut show) {
+                let cancelled = cancel.load(Ordering::Relaxed);
+                if !cancelled {
+                    log::error!("{e:#}");
+                }
+                error = Some(if cancelled { "Téléchargement annulé.".into() } else { format!("{e:#}.") });
+                *self.download.lock() = None;
+                break;
+            }
+            before += m.size;
+            self.ui.send("models", self.models());
         }
+        let ok = error.is_none();
+        let end = Download {
+            active: false,
+            key: "",
+            label: "",
+            queue: Vec::new(),
+            done: before,
+            total: before,
+            unpacking: false,
+            error,
+        };
+        self.ui.send("download", end);
+        if ok {
+            for scope in then {
+                let _ = self.jobs.send(Job::Start(scope));
+            }
+        }
+    }
+
+    fn progress(&self, m: &'static registry::Model, done: u64, unpacking: bool) {
+        let (queue, total) = match &*self.download.lock() {
+            Some(q) => (q.waiting.iter().map(|m| m.key).collect(), q.total),
+            None => return,
+        };
+        let state = Download { active: true, key: m.key, label: m.label, queue, done, total, unpacking, error: None };
+        self.ui.send("download", state);
+    }
+
+    pub fn cancel_download(&self) {
+        if let Some(queue) = &*self.download.lock() {
+            queue.cancel.store(true, Ordering::Relaxed);
+        }
+    }
+
+    /// Supprime un modèle du disque, sauf s'il sert en ce moment.
+    pub fn remove_model(&self, key: &str) -> Result<()> {
+        let model = registry::MODELS.iter().find(|m| m.key == key).ok_or_else(|| anyhow!("modèle inconnu : {key}"))?;
+        let view = self.view();
+        for (scope, needed) in [(Scope::Mic, view.needed_mic), (Scope::Listen, view.needed_listen)] {
+            if self.engine.running(scope) && needed.contains(&key) {
+                let what = if scope == Scope::Mic { "la traduction" } else { "l'écoute" };
+                return Err(anyhow!("« {} » sert en ce moment : arrête d'abord {what}.", model.label));
+            }
+        }
+        self.engine.forget(key);
+        let result = download::remove(model, &self.models);
+        self.ui.send("models", self.models());
+        result
     }
 }

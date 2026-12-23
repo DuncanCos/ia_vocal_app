@@ -14,6 +14,24 @@ use crate::registry::Model;
 /// Avancement : octets reçus, octets attendus (0 = inconnu), extraction en cours.
 pub type Progress<'a> = &'a mut dyn FnMut(u64, u64, bool);
 
+/// Supprime un modèle. Il disparaît d'un coup : une suppression interrompue ne
+/// laisse pas un dossier incomplet qui passerait pour installé.
+pub fn remove(model: &Model, models: &Path) -> Result<()> {
+    let trash = models.join(format!(".{}.suppression", model.key));
+    discard(&trash)?;
+    fs::rename(models.join(model.path), &trash).with_context(|| format!("suppression de « {} »", model.label))?;
+    discard(&trash)
+}
+
+fn discard(path: &Path) -> Result<()> {
+    match fs::symlink_metadata(path) {
+        Err(_) => Ok(()),
+        // Un lien vers un dossier : on retire le lien, pas ce qu'il désigne.
+        Ok(m) if m.is_dir() => Ok(fs::remove_dir_all(path)?),
+        Ok(_) => Ok(fs::remove_file(path)?),
+    }
+}
+
 /// Sans nouvelles du serveur depuis ce délai, on reprend la connexion.
 const STALL: Duration = Duration::from_secs(if cfg!(test) { 1 } else { 30 });
 const PAUSE: Duration = Duration::from_millis(if cfg!(test) { 10 } else { 2000 });
@@ -236,6 +254,22 @@ mod tests {
         install(&model("m.onnx", url, &data), &dir, &|| false, &mut |_, _, _| {}).unwrap();
         assert!(fs::read(dir.join("m.onnx")).unwrap() == data);
         assert_eq!(hits.load(Ordering::Relaxed), 5);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn removing_spares_what_a_link_points_to() {
+        let dir = folder("suppression");
+        fs::create_dir_all(dir.join("original")).unwrap();
+        fs::write(dir.join("original/m.onnx"), b"x").unwrap();
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(dir.join("original"), dir.join("lien")).unwrap();
+            remove(&model("lien", "", b""), &dir).unwrap();
+            assert!(dir.join("original/m.onnx").exists());
+        }
+        remove(&model("original", "", b""), &dir).unwrap();
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 0);
         fs::remove_dir_all(dir).unwrap();
     }
 

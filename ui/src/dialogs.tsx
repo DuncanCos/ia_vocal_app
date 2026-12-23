@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, type Devices, type Download, type ModelInfo, type Phases, type Preset, type Scope, type Settings, type Snapshot } from "./api";
 import { Check, Dialog, Field, Group, KeyPicker, Select, Slider } from "./controls";
+import { Icon } from "./icons";
 
 type Set = (patch: Partial<Settings>) => void;
 interface Props {
@@ -95,21 +96,61 @@ export function ListenDialog({ s, set, onClose }: Props) {
   );
 }
 
-export function ModelsDialog({ s, set, onClose, models }: Props & Pick<Snapshot, "models">) {
-  const ready = (key: string) => (models.find((m) => m.key === key)?.installed ? "" : " · à télécharger");
+const missingSize = (models: ModelInfo[], keys: string[]) =>
+  models.filter((m) => keys.includes(m.key) && !m.installed).reduce((n, m) => n + m.size, 0);
+
+/** « 300 Mo à télécharger », ou rien si tout est là. */
+const toDownload = (models: ModelInfo[], keys: string[]) => {
+  const size = missingSize(models, keys);
+  return size > 0 ? `${megabytes(size)} à télécharger` : "";
+};
+
+function ModelRow({ model: m, used, download, fail }:
+  { model: ModelInfo; used: boolean; download: Download | null; fail: (e: unknown) => void }) {
+  const [sure, setSure] = useState(false);
+  const current = download?.active && download.key === m.key;
+  const waiting = download?.active && download.queue.includes(m.key);
+  let action;
+  if (current) {
+    action = <button onClick={() => api.cancelDownload()}>Annuler</button>;
+  } else if (waiting) {
+    action = <span className="hint">En attente</span>;
+  } else if (!m.installed) {
+    action = <button onClick={() => api.download([m.key], []).catch(fail)} aria-label={`Télécharger ${m.label}`}>{megabytes(m.size)} <Icon name="download" size={16} /></button>;
+  } else if (sure) {
+    action = <button className="danger" autoFocus onBlur={() => setSure(false)} onClick={() => { setSure(false); api.removeModel(m.key).catch(fail); }}>Supprimer {megabytes(m.disk)} ?</button>;
+  } else {
+    action = <button className="ghost" onClick={() => setSure(true)} aria-label={`Supprimer ${m.label}`}><Icon name="trash" size={18} /></button>;
+  }
+  return (
+    <li className={m.installed ? "model installed" : "model"}>
+      <div>
+        <p className="model-name">{m.label}{used && <span className="tag">{m.installed ? "Utilisé" : "Nécessaire"}</span>}</p>
+        <p className="hint">{m.about}</p>
+        <p className="license">{m.installed && `${megabytes(m.disk)} · `}Licence : {m.license}</p>
+        {current && <progress aria-label={`Téléchargement de ${m.label}`} max={download.total || 1} value={download.done} />}
+      </div>
+      {action}
+    </li>
+  );
+}
+
+export function ModelsDialog({ s, set, onClose, models, used, download, fail }: Props & Pick<Snapshot, "models"> & {
+  used: string[]; download: Download | null; fail: (e: unknown) => void;
+}) {
+  const ready = (key: string) => {
+    const size = toDownload(models, [key]);
+    return size && ` · ${size}`;
+  };
   const installed = models.filter((m) => m.installed);
   return (
     <Dialog title="Modèles" onClose={onClose}>
       <Group title="Pour ma voix">
-        <Field label="Reconnaissance vocale" hint={{
-          parakeet: "Le plus juste dans la plupart des cas.",
-          nemotron: "Transcrit pendant que tu parles : la traduction part plus tôt.",
-          canary: "Plus léger, pour un ordinateur modeste.",
-        }[s.stt]}>
+        <Field label="Reconnaissance vocale" hint={models.find((m) => m.key === s.stt)?.about}>
           <Select value={s.stt} onChange={(v) => set({ stt: v as Settings["stt"] })}
             options={[
-              { value: "parakeet", label: `Parakeet${ready("parakeet")}` },
-              { value: "nemotron", label: `Nemotron, en continu${ready("nemotron")}` },
+              { value: "parakeet", label: `Parakeet, précis${ready("parakeet")}` },
+              { value: "nemotron", label: `Nemotron, rapide${ready("nemotron")}` },
               { value: "canary", label: `Canary, léger${ready("canary")}` },
             ]} />
         </Field>
@@ -117,19 +158,30 @@ export function ModelsDialog({ s, set, onClose, models }: Props & Pick<Snapshot,
           <Select value={s.vad} disabled={s.ptt} onChange={(v) => set({ vad: v as Settings["vad"] })}
             options={[{ value: "silero", label: "Silero" }, { value: "ten", label: "TEN, plus réactif" }]} />
         </Field>
+        <p className="hint">La voix et la langue se choisissent dans « Ma voix ».</p>
       </Group>
-      <Group title={`Installés (${megabytes(installed.reduce((n, m) => n + m.size, 0))} téléchargés)`}>
-        <ul className="models">
-          {installed.map((m) => <li key={m.key}><span>{m.label}</span><span className="hint">{m.license}</span></li>)}
-          {!installed.length && <li className="hint">Aucun pour l'instant.</li>}
-        </ul>
+      <Group title="Tous les modèles">
+        <p className="hint">
+          {installed.length} sur {models.length} installés, {megabytes(installed.reduce((n, m) => n + m.disk, 0))} sur le disque.
+          Un modèle supprimé se retélécharge quand tu veux.
+        </p>
+        {[...new Set(models.map((m) => m.group))].map((group) => (
+          <section key={group}>
+            <h4>{group}</h4>
+            <ul className="models">
+              {models.filter((m) => m.group === group).map((m) => (
+                <ModelRow key={m.key} model={m} used={used.includes(m.key)} download={download} fail={fail} />
+              ))}
+            </ul>
+          </section>
+        ))}
       </Group>
     </Dialog>
   );
 }
 
-export function SettingsDialog({ s, set, onClose, presets, preset, setPresets, devices, reloadDevices, platform, version, fail }: Props & {
-  presets: Preset[]; preset: string | null; setPresets: (p: Preset[]) => void; devices: Devices | null;
+export function SettingsDialog({ s, set, onClose, presets, preset, setPresets, models, presetModels, devices, reloadDevices, platform, version, fail }: Props & {
+  models: ModelInfo[]; presetModels: Record<string, string[]>; presets: Preset[]; preset: string | null; setPresets: (p: Preset[]) => void; devices: Devices | null;
   reloadDevices: () => void; platform: string; version: string; fail: (e: unknown) => void;
 }) {
   const [name, setName] = useState("");
@@ -155,6 +207,7 @@ export function SettingsDialog({ s, set, onClose, presets, preset, setPresets, d
                 onClick={() => api.applyPreset(p.name).catch(fail)}>
                 <span>{p.name}</span>
                 {p.description && <span className="hint">{p.description}</span>}
+                {toDownload(models, presetModels[p.name] ?? []) && <span className="size">{toDownload(models, presetModels[p.name])}</span>}
               </button>
               {!p.builtin && (
                 <button className="ghost" onClick={() => api.deletePreset(p.name).then(setPresets, fail)}>Supprimer</button>
@@ -193,14 +246,14 @@ export function SettingsDialog({ s, set, onClose, presets, preset, setPresets, d
 const WHAT: Record<Scope, string> = { mic: "Traduire ma voix", listen: "Écouter et sous-titrer" };
 
 /** Premier lancement, ou réglage qui demande un modèle absent. */
-export function DownloadDialog({ scopes, needed, models, download, phases, onClose, fail }: {
-  scopes: Scope[]; needed: Record<Scope, string[]>; models: ModelInfo[]; download: Download | null; phases: Phases;
+export function DownloadDialog({ scopes, needed, models, download, phases, presets, preset, presetModels, onClose, fail }: {
+  presets: Preset[]; preset: string | null; presetModels: Record<string, string[]>; scopes: Scope[]; needed: Record<Scope, string[]>; models: ModelInfo[]; download: Download | null; phases: Phases;
   onClose: () => void; fail: (e: unknown) => void;
 }) {
   const [chosen, setChosen] = useState<Scope[]>(scopes);
-  const missing = (keys: string[]) => models.filter((m) => keys.includes(m.key) && !m.installed);
-  const size = (keys: string[]) => missing(keys).reduce((n, m) => n + m.size, 0);
-  const wanted = missing(chosen.flatMap((c) => needed[c]));
+  const size = (keys: string[]) => missingSize(models, keys);
+  const keys = chosen.flatMap((c) => needed[c]);
+  const wanted = models.filter((m) => keys.includes(m.key) && !m.installed);
   const both: Scope[] = ["mic", "listen"];
   const active = download?.active;
   const start = () => {
@@ -220,13 +273,22 @@ export function DownloadDialog({ scopes, needed, models, download, phases, onClo
         </div>
       ) : (
         <>
+          {scopes.length > 1 && (
+            <Field label="Préréglage" hint={presets.find((p) => p.name === preset)?.description ?? "Tu pourras en changer plus tard."}>
+              <Select value={preset ?? ""} onChange={(name) => name && api.applyPreset(name).catch(fail)}
+                options={[
+                  ...(preset ? [] : [{ value: "", label: "Mes réglages" }]),
+                  ...presets.map((p) => ({ value: p.name, label: [p.name, toDownload(models, presetModels[p.name] ?? [])].filter(Boolean).join(" · ") })),
+                ]} />
+            </Field>
+          )}
           {both.map((c) => size(needed[c]) > 0 && (
             <Check key={c} label={WHAT[c]} checked={chosen.includes(c)} hint={megabytes(size(needed[c]))}
               onChange={(on) => setChosen(on ? [...chosen, c] : chosen.filter((x) => x !== c))} />
           ))}
           {download?.error && <p className="error" role="alert">{download.error} Ce qui est déjà reçu est gardé.</p>}
           <button className="primary" disabled={!wanted.length} onClick={start}>
-            Télécharger{wanted.length > 0 && ` (${megabytes(wanted.reduce((n, m) => n + m.size, 0))})`}
+            Télécharger{wanted.length > 0 && ` (${megabytes(size(keys))})`}
           </button>
         </>
       )}

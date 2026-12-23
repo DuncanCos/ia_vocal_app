@@ -148,6 +148,7 @@ pub fn run() {
             commands::delete_preset,
             commands::download,
             commands::cancel_download,
+            commands::remove_model,
             commands::open_page,
             commands::autostart,
         ])

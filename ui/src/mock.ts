@@ -13,19 +13,27 @@ let settings: Settings = {
   listen_target: "Discord", listen_lang: "auto", listen_silence_ms: 500, overlay: true, overlay_top: false,
   overlay_margin: 8, voices: true, denoise: true,
 };
+const PRESETS = {
+  "Équilibré": ["silero", "parakeet", "fr-en", "kokoro"], "Réactif": ["ten", "nemotron", "parakeet", "fr-en", "inflect"],
+  "Léger": ["silero", "canary", "fr-en", "inflect"], "Soirée jeu": ["silero", "parakeet", "fr-en", "kokoro"],
+};
 const view = (): View => ({
-  settings, preset: "Équilibré", needed_mic: ["silero", "parakeet", "fr-en", "kokoro"],
+  settings, preset: settings.stt === "canary" ? "Léger" : settings.stt === "nemotron" ? "Réactif" : "Équilibré",
+  needed_mic: PRESETS[settings.stt === "canary" ? "Léger" : settings.stt === "nemotron" ? "Réactif" : "Équilibré"], preset_models: PRESETS,
   needed_listen: ["silero", "parakeet", "en-fr", "ru-fr", "titanet", "dpdfnet"],
 });
-const model = (key: string, label: string, mo: number): ModelInfo =>
-  ({ key, label, size: mo * 1e6, license: "Apache-2.0", installed: !empty && key !== "nemotron" });
+const model = (key: string, group: string, label: string, about: string, mo: number, license = "Apache-2.0"): ModelInfo =>
+  ({ key, label, group, about, size: mo * 1e6, license, installed: !empty && !["nemotron", "canary", "inflect", "ten"].includes(key), disk: mo * 1.3e6 });
+const [STT, EN, RU, TRAD, TOOLS] = ["Reconnaissance vocale", "Voix anglaises", "Voix russes", "Traduction", "Outils"];
 const models = [
-  model("silero", "Détection de parole", 0.6), model("parakeet", "Reconnaissance vocale Parakeet", 488),
-  model("nemotron", "Reconnaissance vocale Nemotron", 475), model("canary", "Reconnaissance vocale Canary", 154),
-  model("kokoro", "Voix anglaises Kokoro", 350), model("inflect", "Voix anglaise Inflect", 43),
-  model("fr-en", "Traduction français → anglais", 102), model("en-fr", "Traduction anglais → français", 99),
-  model("ru-fr", "Traduction russe → français", 99), model("titanet", "Reconnaissance des voix", 40),
-  model("dpdfnet", "Débruiteur", 9),
+  model("parakeet", STT, "Parakeet", "Le plus juste. L'écoute s'en sert toujours.", 488, "CC-BY-4.0"),
+  model("nemotron", STT, "Nemotron", "Transcrit pendant que tu parles, le plus rapide. Demande aussi Parakeet.", 475, "NVIDIA Open Model License"),
+  model("canary", STT, "Canary", "Moitié moins de mémoire, un peu moins juste.", 154, "CC-BY-4.0"),
+  model("kokoro", EN, "Kokoro", "28 voix, femmes et hommes.", 350), model("inflect", EN, "Inflect", "Une voix d'homme, trois fois plus rapide que Kokoro.", 43),
+  model("denis", RU, "Denis", "Homme.", 67, "CC0"), model("fr-en", TRAD, "Français → anglais", "Pour ma voix.", 102),
+  model("en-fr", TRAD, "Anglais → français", "Pour l'écoute.", 99), model("ru-fr", TRAD, "Russe → français", "Pour l'écoute.", 99),
+  model("silero", TOOLS, "Silero", "Repère quand quelqu'un parle.", 0.6, "MIT"), model("ten", TOOLS, "TEN", "Repère la parole, plus réactif.", 0.3),
+  model("titanet", TOOLS, "TitaNet", "Donne une couleur à chaque voix.", 40, "CC-BY-4.0"), model("dpdfnet", TOOLS, "DPDFNet", "Atténue la musique de fond.", 9),
 ];
 const line = (scope: "mic" | "listen", id: number, src: string, dst: string, lang = "", voice: number | null = null): Entry =>
   ({ scope, line: { id, src, dst, lang, voice, stt_ms: 128, trad_ms: 36, tts_ms: scope === "mic" ? 381 : 0, latency_ms: scope === "mic" ? 545 : 237 } });
@@ -41,6 +49,7 @@ const snapshot = (): Snapshot => ({
   presets: [
     { name: "Équilibré", description: "Réglages par défaut.", builtin: true },
     { name: "Réactif", description: "Latence minimale, un peu moins précis.", builtin: true },
+    { name: "Léger", description: "Moitié moins de mémoire et trois fois moins à télécharger pour traduire sa voix. Un peu moins précis.", builtin: true },
     { name: "Soirée jeu", description: "", builtin: false },
   ],
   phases: active
@@ -78,7 +87,10 @@ export const mock = {
       case "apps": return [{ exe: "firefox", pid: 12, label: "Firefox (2 flux audio)" }, { exe: "Discord", pid: 34, label: "Discord" }];
       case "autostart": return Boolean(args.on);
       case "download":
-        return emit("download", { active: true, label: "Reconnaissance vocale Parakeet", done: 312e6, total: 940e6, unpacking: false, error: null });
+        return emit("download", { active: true, key: (args.keys as string[])[0], label: "Parakeet", queue: ["inflect"], done: 312e6, total: 940e6, unpacking: false, error: null });
+      case "apply_preset":
+        settings = { ...settings, stt: args.name === "Léger" ? "canary" : args.name === "Réactif" ? "nemotron" : "parakeet" };
+        return emit("settings", view());
       default: return undefined;
     }
   },

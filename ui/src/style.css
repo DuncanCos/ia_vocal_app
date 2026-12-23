@@ -142,18 +142,29 @@ input[type="range"]:disabled { opacity: 0.4; }
 .presets li { display: flex; gap: 0.4rem; align-items: center; }
 .preset { flex: 1; text-align: left; display: flex; flex-direction: column; padding: 0.55rem 0.8rem; background: var(--raised); }
 .preset.on { border-color: var(--mic); background: #241f3d; }
-.models { display: grid; gap: 0.35rem; font-size: 0.93rem; }
-.models li { display: flex; justify-content: space-between; gap: 1rem; }
-.models .hint { text-align: right; }
+.preset .size { color: var(--warn); font-size: 0.87rem; }
+h4 { font-size: 0.87rem; font-weight: 600; color: var(--muted); padding-bottom: 0.4rem; }
+.models { display: grid; gap: 0.4rem; }
+.model { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.6rem 0.8rem; border-radius: 10px;
+  border: 1px solid var(--line); }
+.model.installed { background: var(--raised); }
+.model > div { min-width: 0; flex: 1; }
+.model > button { flex: none; display: inline-flex; align-items: center; gap: 0.4rem; }
+.model-name { font-weight: 600; display: flex; align-items: center; gap: 0.5rem; }
+.tag { font-size: 0.75rem; font-weight: 600; padding: 0.05rem 0.45rem; border-radius: 6px; background: #2b2352; color: var(--mic-text); }
+.license { font-size: 0.78rem; color: var(--muted); }
+.model progress { height: 5px; margin-top: 0.4rem; }
+button.danger { background: #5c1f24; border-color: #7d2b31; color: #ffd9da; }
 .progress-box { display: grid; gap: 0.5rem; }
 .progress-box button { justify-self: start; }
 progress { width: 100%; height: 8px; border: 0; border-radius: 4px; background: var(--field); overflow: hidden; }
 progress::-webkit-progress-bar { background: var(--field); }
 progress::-webkit-progress-value { background: var(--mic); }
 progress::-moz-progress-bar { background: var(--mic); }
-.toast { position: fixed; left: 50%; bottom: 1.2rem; transform: translateX(-50%); max-width: min(560px, calc(100vw - 2rem));
-  display: flex; gap: 0.7rem; align-items: flex-start; padding: 0.75rem 0.9rem; border-radius: 12px; background: #43191d; color: #ffd9da;
-  -webkit-user-select: text; user-select: text; }
+.toast { position: fixed; left: 50%; bottom: 1.2rem; transform: translateX(-50%); max-width: min(560px, calc(100vw - 2rem)); }
+.failure { display: flex; gap: 0.7rem; align-items: flex-start; justify-content: space-between; padding: 0.7rem 0.9rem; border-radius: 12px;
+  background: #43191d; color: #ffd9da; -webkit-user-select: text; user-select: text; }
+.dialog .failure { margin: 0 1.4rem 0.7rem; }
 
 /* format téléphone : une colonne */
 @media (max-width: 820px) {

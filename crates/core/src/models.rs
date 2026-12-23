@@ -76,6 +76,15 @@ pub struct ListenModels {
     pub denoiser: Option<Arc<Denoiser>>,
 }
 
+/// Rend au système la mémoire des modèles libérés : glibc la garde sinon.
+fn trim_memory() {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    // SAFETY : sans argument à respecter, utilisable depuis n'importe quel fil.
+    unsafe {
+        libc::malloc_trim(0);
+    }
+}
+
 const MAX_TOKENS: usize = 256;
 
 impl Models {
@@ -90,6 +99,21 @@ impl Models {
 
     pub fn dir(&self) -> &Path {
         &self.dir
+    }
+
+    /// Libère un modèle gardé en mémoire (il va être supprimé du disque).
+    pub fn forget(&self, key: &str) {
+        fn drop_from<T>(cache: &mut Cache<T>, key: &str) {
+            // « kokoro (britannique) » vient aussi de « kokoro ».
+            cache.loaded.retain(|k, _| k.split(' ').next() != Some(key));
+        }
+        let mut l = self.loaded.lock();
+        drop_from(&mut l.stt, key);
+        drop_from(&mut l.translation, key);
+        drop_from(&mut l.tts, key);
+        drop_from(&mut l.denoise, key);
+        drop_from(&mut l.embed, key);
+        trim_memory();
     }
 
     fn stt(&self, l: &mut Loaded, usage: &'static str, backend: SttBackend) -> Result<Arc<Transcriber>> {
@@ -125,6 +149,7 @@ impl Models {
         let synth = l
             .tts
             .get("mic", name, || Synthesizer::load(key, &reg::path(&self.dir, key), british, self.threads.tts))?;
+        trim_memory();
         Ok(MicModels { live: main.streaming(), stt: SttSession::new(main, fallback), translator, synth })
     }
 
@@ -154,6 +179,7 @@ impl Models {
         if let Some(d) = &denoiser {
             d.reset();
         }
+        trim_memory();
         Ok(ListenModels { stt, translators, embedder, denoiser })
     }
 }

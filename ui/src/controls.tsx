@@ -1,7 +1,21 @@
 // Briques des fenêtres de réglages. Tout s'applique immédiatement.
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Icon } from "./icons";
 import { fromKeyboard, fromMouse, keyLabel } from "./keys";
+
+/** Dernière erreur. Une fenêtre ouverte l'affiche elle-même : elle cache le reste. */
+export const Failure = createContext<{ text: string | null; clear: () => void }>({ text: null, clear: () => {} });
+
+export function FailureNote() {
+  const { text, clear } = useContext(Failure);
+  if (!text) return null;
+  return (
+    <div className="failure" role="alert">
+      <span>{text}</span>
+      <button className="ghost" onClick={clear} aria-label="Masquer l'erreur"><Icon name="close" size={18} /></button>
+    </div>
+  );
+}
 
 export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -19,6 +33,7 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
           <h2 id={id}>{title}</h2>
           <button className="ghost" onClick={onClose} aria-label="Fermer"><Icon name="close" /></button>
         </header>
+        <FailureNote />
         <div className="dialog-body">{children}</div>
       </div>
     </dialog>

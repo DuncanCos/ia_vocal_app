@@ -140,6 +140,11 @@ impl Engine {
         }
     }
 
+    /// Libère la mémoire d'un modèle avant sa suppression.
+    pub fn forget(&self, key: &str) {
+        self.models.forget(key);
+    }
+
     pub fn running(&self, scope: Scope) -> bool {
         self.slot(scope).lock().is_some()
     }

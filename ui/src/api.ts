@@ -36,6 +36,8 @@ export interface View {
   preset: string | null;
   needed_mic: string[];
   needed_listen: string[];
+  /** Modèles que chaque préréglage demanderait pour ma voix. */
+  preset_models: Record<string, string[]>;
 }
 
 export interface Preset {
@@ -69,9 +71,12 @@ export interface Entry {
 export interface ModelInfo {
   key: string;
   label: string;
+  group: string;
+  about: string;
   size: number;
   license: string;
   installed: boolean;
+  disk: number;
 }
 
 export interface Voice {
@@ -109,7 +114,9 @@ export interface AudibleApp {
 
 export interface Download {
   active: boolean;
+  key: string;
   label: string;
+  queue: string[];
   done: number;
   total: number;
   unpacking: boolean;
@@ -151,6 +158,7 @@ export const api = {
   deletePreset: (name: string) => invoke<Preset[]>("delete_preset", { name }),
   download: (keys: string[], then: Scope[]) => invoke<void>("download", { keys, then }),
   cancelDownload: () => invoke<void>("cancel_download"),
+  removeModel: (key: string) => invoke<void>("remove_model", { key }),
   openPage: (page: "vbcable") => invoke<void>("open_page", { page }),
   autostart: (on: boolean | null) => invoke<boolean>("autostart", { on }),
 };

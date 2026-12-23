@@ -153,6 +153,11 @@ pub fn cancel_download(app: Shared) {
     app.cancel_download();
 }
 
+#[tauri::command(async)]
+pub fn remove_model(app: Shared, key: String) -> Reply<()> {
+    app.remove_model(&key).map_err(text)
+}
+
 /// Pages que l'interface a le droit d'ouvrir dans le navigateur.
 #[tauri::command]
 pub fn open_page(handle: AppHandle, page: &str) -> Reply<()> {

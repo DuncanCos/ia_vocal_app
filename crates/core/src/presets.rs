@@ -40,9 +40,16 @@ pub fn builtin() -> Vec<Preset> {
         "nemotron", "ten", false, 0.5, 150, 300,
     );
     fast.values.insert("voice_en".into(), json!("inflect"));
+    let mut light = make(
+        "Léger",
+        "Moitié moins de mémoire et trois fois moins à télécharger pour traduire sa voix. Un peu moins précis.",
+        "canary", "silero", false, 0.5, 300, 500,
+    );
+    light.values.insert("voice_en".into(), json!("inflect"));
     vec![
         make("Équilibré", "Réglages par défaut.", "parakeet", "silero", false, 0.5, 300, 500),
         fast,
+        light,
         make("Précis", "Attend la fin des phrases avant de traduire : plus juste, plus lent.",
             "parakeet", "silero", false, 0.5, 500, 700),
         make("Environnement bruyant", "Le micro se déclenche moins facilement sur le bruit.",

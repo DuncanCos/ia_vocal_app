@@ -12,7 +12,15 @@ Tout tourne sur l'appareil, sans carte graphique. Rien n'est envoyé en ligne ; 
 | Fedora, openSUSE | `.rpm` | Le micro virtuel est créé tout seul (PipeWire ou PulseAudio). |
 | Autres Linux | `.AppImage` ou `.deb` | Pareil. |
 
-Au premier lancement, l'application propose de télécharger les modèles (environ 940 Mo pour traduire sa voix, 1,2 Go avec l'écoute). Dans Discord, choisis ensuite le micro « IA Vocal (micro virtuel) », ou « CABLE Output » sous Windows.
+Au premier lancement, l'application propose un préréglage et télécharge ses modèles. Pour traduire sa voix en anglais :
+
+| Préréglage | À télécharger | Mémoire | Attente avant le son | Mots mal reconnus |
+|---|---|---|---|---|
+| Équilibré | 940 Mo | 1,45 Go | 0,52 s | 4,0 % |
+| Réactif | 1,1 Go | 1,9 Go | 0,25 s | 5,5 % |
+| Léger | 300 Mo | 0,66 Go | 0,33 s | 5,5 % |
+
+(23 phrases de synthèse, Ryzen 5 7640U ; mémoire du moteur seul, la fenêtre ajoute environ 0,1 Go.) L'écoute ajoute Parakeet et ses traductions, 740 Mo au plus. « Modèles » montre tout ce qui existe : on télécharge ou supprime ce qu'on veut. Dans Discord, choisis ensuite le micro « IA Vocal (micro virtuel) », ou « CABLE Output » sous Windows.
 
 Push-to-talk sous Linux : lire une touche en arrière-plan demande d'être dans le groupe `input` (`sudo usermod -aG input $USER`, puis rouvrir la session).
 

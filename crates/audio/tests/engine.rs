@@ -31,9 +31,20 @@ impl Drop for Cleanup {
     }
 }
 
-fn paplay(wav: &str, device: &str) {
-    let cmd = format!("paplay --device={device} '{wav}' >/dev/null 2>&1 &");
-    assert!(std::process::Command::new("sh").args(["-c", &cmd]).status().unwrap().success());
+/// Lecteur détaché, arrêté à la fin : laissé en marche, PipeWire le déplacerait
+/// vers les vrais haut-parleurs quand sa sortie temporaire disparaît.
+struct Player(String);
+
+impl Drop for Player {
+    fn drop(&mut self) {
+        let _ = std::process::Command::new("kill").arg(&self.0).stderr(std::process::Stdio::null()).status();
+    }
+}
+
+fn paplay(wav: &str, device: &str) -> Player {
+    let cmd = format!("exec paplay --device={device} '{wav}' >/dev/null 2>&1 & echo $!");
+    let out = std::process::Command::new("sh").args(["-c", &cmd]).output().unwrap();
+    Player(String::from_utf8(out.stdout).unwrap().trim().into())
 }
 
 type Lines = Arc<Mutex<Vec<(Scope, Line)>>>;
@@ -79,7 +90,7 @@ fn voice_and_listening() {
     let t0 = Instant::now();
     engine.start_mic(&s).unwrap();
     println!("démarrage : {:.1} s", t0.elapsed().as_secs_f32());
-    paplay(fr.to_str().unwrap(), "iav_t_voix");
+    let _player1 = paplay(fr.to_str().unwrap(), "iav_t_voix");
     let got = wait(&lines, Scope::Mic, 1, 15);
     println!("{got:#?}");
     assert!(got[0].src.starts_with("Ne vous demandez pas"));
@@ -93,13 +104,13 @@ fn voice_and_listening() {
     engine.start_listen(&s, &Target { exe: "pacat".into(), pid: 0 }, true).map_err(|e| println!("{e:#}")).ok();
     if !engine.running(Scope::Listen) {
         // paplay doit tourner pour être trouvé
-        paplay(en.to_str().unwrap(), "iav_t_jeu");
+        let _player2 = paplay(en.to_str().unwrap(), "iav_t_jeu");
         std::thread::sleep(Duration::from_millis(300));
         engine.start_listen(&s, &Target { exe: "pacat".into(), pid: 0 }, true).unwrap();
         std::thread::sleep(Duration::from_secs(8));
     }
     lines.lock().unwrap().clear();
-    paplay(en.to_str().unwrap(), "iav_t_jeu");
+    let _player3 = paplay(en.to_str().unwrap(), "iav_t_jeu");
     let got = wait(&lines, Scope::Listen, 1, 15);
     println!("{got:#?}");
     assert!(got[0].src.contains("country") && got[0].dst.contains("pays") && got[0].voice == Some(0));
@@ -112,7 +123,7 @@ fn voice_and_listening() {
     engine.start_mic(&s).unwrap();
     println!("redémarrage : {:.1} s", t0.elapsed().as_secs_f32());
     lines.lock().unwrap().clear();
-    paplay(fr.to_str().unwrap(), "iav_t_voix");
+    let _player4 = paplay(fr.to_str().unwrap(), "iav_t_voix");
     let got = wait(&lines, Scope::Mic, 1, 15);
     println!("{got:#?}");
     assert!(!got.is_empty() && got[0].latency_ms < 1500.0);

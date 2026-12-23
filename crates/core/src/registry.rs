@@ -29,44 +29,44 @@ macro_rules! model {
 }
 
 pub const MODELS: &[Model] = &[
-    model!("silero", "Détection de parole", "silero_vad.onnx", "asr-models/silero_vad.onnx", 643854,
-        "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6", "MIT"),
-    model!("ten", "Détection de parole (TEN)", "ten-vad.onnx", "asr-models/ten-vad.onnx", 332211,
-        "718cb7eef47e3cf5ddbe7e967a7503f46b8b469c0706872f494dfa921b486206", "Apache-2.0 avec conditions (TEN)"),
-    model!("parakeet", "Reconnaissance vocale Parakeet", "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8",
+    model!("parakeet", "Parakeet", "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8",
         "asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2", 488251891,
         "a2bc508667e1016024d4a335627c1f3d866a0b9e70a2279fed299b18e756e3d1", "CC-BY-4.0"),
-    model!("nemotron", "Reconnaissance vocale Nemotron", "sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11",
+    model!("nemotron", "Nemotron", "sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11",
         "asr-models/sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11.tar.bz2", 475271763,
         "c6bf5e0df765f9d5b43bc9e0536d4b4b3e7d40bdf5ecf13e45f134c51c05ae3a", "NVIDIA Open Model License"),
-    model!("canary", "Reconnaissance vocale Canary", "sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8",
+    model!("canary", "Canary", "sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8",
         "asr-models/sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8.tar.bz2", 153692328,
         "7a38ed8b13f014ad632b09ff8d22e0c6f1359dd046af9235d281dfae841b9ab9", "CC-BY-4.0"),
-    model!("kokoro", "Voix anglaises Kokoro", "kokoro-multi-lang-v1_0", "tts-models/kokoro-multi-lang-v1_0.tar.bz2", 349886476,
+    model!("kokoro", "Kokoro", "kokoro-multi-lang-v1_0", "tts-models/kokoro-multi-lang-v1_0.tar.bz2", 349886476,
         "60703707bc05ccd48d60e1eb723f38b07d6e474795a0b6a588d7220400e0f7a4", "Apache-2.0"),
-    model!("inflect", "Voix anglaise Inflect", "vits-inflect-en-micro-v2", "tts-models/vits-inflect-en-micro-v2.tar.bz2", 42956555,
+    model!("inflect", "Inflect", "vits-inflect-en-micro-v2", "tts-models/vits-inflect-en-micro-v2.tar.bz2", 42956555,
         "ed3c594d9c49b6c64ffe27f4b368ea8a700bcc27ff80610771408ee81cd96574", "Apache-2.0"),
-    model!("denis", "Voix russe Denis", "vits-piper-ru_RU-denis-medium", "tts-models/vits-piper-ru_RU-denis-medium.tar.bz2", 67190991,
+    model!("denis", "Denis", "vits-piper-ru_RU-denis-medium", "tts-models/vits-piper-ru_RU-denis-medium.tar.bz2", 67190991,
         "efa4c18e0b5e32b81d1b6df36b9d312831e5d545200e27848ef926a4cd930300", "CC0"),
-    model!("irina", "Voix russe Irina", "vits-piper-ru_RU-irina-medium", "tts-models/vits-piper-ru_RU-irina-medium.tar.bz2", 67153308,
+    model!("irina", "Irina", "vits-piper-ru_RU-irina-medium", "tts-models/vits-piper-ru_RU-irina-medium.tar.bz2", 67153308,
         "1fc0f54e5e084fe287c07909f2f6e0ba6d857864cf800e3ab80286a4e8233008", "données : licence inconnue"),
-    model!("dmitri", "Voix russe Dmitri", "vits-piper-ru_RU-dmitri-medium", "tts-models/vits-piper-ru_RU-dmitri-medium.tar.bz2", 67188551,
+    model!("dmitri", "Dmitri", "vits-piper-ru_RU-dmitri-medium", "tts-models/vits-piper-ru_RU-dmitri-medium.tar.bz2", 67188551,
         "c86d0803737de13d441923ff3b3f309482fab8d7af3ec85949942809eb9a3660", "CC0"),
-    model!("ruslan", "Voix russe Ruslan", "vits-piper-ru_RU-ruslan-medium", "tts-models/vits-piper-ru_RU-ruslan-medium.tar.bz2", 67210684,
+    model!("ruslan", "Ruslan", "vits-piper-ru_RU-ruslan-medium", "tts-models/vits-piper-ru_RU-ruslan-medium.tar.bz2", 67210684,
         "0690b1cad01f86e8db9ba988af24898bdc1af774e23cb2e46b9c730269b6fd83", "CC-BY-NC-SA 4.0 (non commercial)"),
-    model!("titanet", "Reconnaissance des voix", "nemo_en_titanet_small.onnx",
+    model!("fr-en", "Français → anglais", "trad/opus-mt-fr-en", "", 101511136,
+        "419191f19d4d1ae4d640162865945f921f77b85e7f37badfc8c1c8606d597b5c", "Apache-2.0"),
+    model!("fr-ru", "Français → russe", "trad/opus-mt-fr-ru", "", 124612456,
+        "7b644a132f63fd180898fb71f1de4049b374b79a3c39623d631c6a53697decd7", "Apache-2.0"),
+    model!("en-fr", "Anglais → français", "trad/opus-mt-en-fr", "", 98790818,
+        "87521f9701e5e3762934eb4a208369690ac001797c390f2f4900d4fb953f925a", "Apache-2.0"),
+    model!("ru-fr", "Russe → français", "trad/opus-mt-ru-fr", "", 99036431,
+        "ba654d447b3f4af59a43ab3c88671a414664b7f1bd8992ae815deb66846c9920", "Apache-2.0"),
+    model!("silero", "Silero", "silero_vad.onnx", "asr-models/silero_vad.onnx", 643854,
+        "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6", "MIT"),
+    model!("ten", "TEN", "ten-vad.onnx", "asr-models/ten-vad.onnx", 332211,
+        "718cb7eef47e3cf5ddbe7e967a7503f46b8b469c0706872f494dfa921b486206", "Apache-2.0 avec conditions (TEN)"),
+    model!("titanet", "TitaNet", "nemo_en_titanet_small.onnx",
         "speaker-recongition-models/nemo_en_titanet_small.onnx", 40257283,
         "ad4a1802485d8b34c722d2a9d04249662f2ece5d28a7a039063ca22f515a789e", "CC-BY-4.0"),
-    model!("dpdfnet", "Débruiteur", "dpdfnet_baseline.onnx", "speech-enhancement-models/dpdfnet_baseline.onnx", 8791035,
+    model!("dpdfnet", "DPDFNet", "dpdfnet_baseline.onnx", "speech-enhancement-models/dpdfnet_baseline.onnx", 8791035,
         "debaf0e8893479fca91b8b4c1eae8db195aa8980ccc9012f5809fde2b738151a", "Apache-2.0"),
-    model!("fr-en", "Traduction français → anglais", "trad/opus-mt-fr-en", "", 101511136,
-        "419191f19d4d1ae4d640162865945f921f77b85e7f37badfc8c1c8606d597b5c", "Apache-2.0"),
-    model!("fr-ru", "Traduction français → russe", "trad/opus-mt-fr-ru", "", 124612456,
-        "7b644a132f63fd180898fb71f1de4049b374b79a3c39623d631c6a53697decd7", "Apache-2.0"),
-    model!("en-fr", "Traduction anglais → français", "trad/opus-mt-en-fr", "", 98790818,
-        "87521f9701e5e3762934eb4a208369690ac001797c390f2f4900d4fb953f925a", "Apache-2.0"),
-    model!("ru-fr", "Traduction russe → français", "trad/opus-mt-ru-fr", "", 99036431,
-        "ba654d447b3f4af59a43ab3c88671a414664b7f1bd8992ae815deb66846c9920", "Apache-2.0"),
 ];
 
 impl Model {
@@ -82,6 +82,42 @@ impl Model {
         } else {
             format!("{SHERPA}/{}", self.url)
         }
+    }
+
+    /// Rayon du catalogue et rôle du modèle, pour l'interface.
+    pub fn notes(&self) -> (&'static str, &'static str) {
+        const STT: &str = "Reconnaissance vocale";
+        const EN: &str = "Voix anglaises";
+        const RU: &str = "Voix russes";
+        const TRAD: &str = "Traduction";
+        const TOOLS: &str = "Outils";
+        match self.key {
+            "parakeet" => (STT, "Le plus juste. L'écoute s'en sert toujours."),
+            "nemotron" => (STT, "Transcrit pendant que tu parles, le plus rapide. Demande aussi Parakeet."),
+            "canary" => (STT, "Moitié moins de mémoire, un peu moins juste."),
+            "kokoro" => (EN, "28 voix, femmes et hommes."),
+            "inflect" => (EN, "Une voix d'homme, trois fois plus rapide que Kokoro."),
+            "irina" => (RU, "Femme."),
+            "denis" | "dmitri" | "ruslan" => (RU, "Homme."),
+            "fr-en" | "fr-ru" => (TRAD, "Pour ma voix."),
+            "en-fr" | "ru-fr" => (TRAD, "Pour l'écoute."),
+            "silero" => (TOOLS, "Repère quand quelqu'un parle."),
+            "ten" => (TOOLS, "Repère la parole, plus réactif."),
+            "titanet" => (TOOLS, "Donne une couleur à chaque voix."),
+            "dpdfnet" => (TOOLS, "Atténue la musique de fond."),
+            key => panic!("modèle sans description : {key}"),
+        }
+    }
+
+    /// Place occupée sur le disque.
+    pub fn disk(&self, models: &Path) -> u64 {
+        fn walk(path: &Path) -> u64 {
+            match std::fs::read_dir(path) {
+                Ok(entries) => entries.flatten().map(|e| walk(&e.path())).sum(),
+                Err(_) => std::fs::metadata(path).map_or(0, |m| m.len()),
+            }
+        }
+        walk(&models.join(self.path))
     }
 
     pub fn is_archive(&self) -> bool {
@@ -211,6 +247,11 @@ pub fn missing(models: &Path, keys: &[&str]) -> Vec<&'static Model> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_model_is_described() {
+        assert!(MODELS.iter().all(|m| !m.notes().1.is_empty()));
+    }
 
     #[test]
     fn voices_have_labels_and_models() {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, on, type AudibleApp, type Devices, type Download, type Entry, type Phase, type Scope, type Settings, type Snapshot } from "./api";
-import { Select } from "./controls";
+import { Failure, FailureNote, Select } from "./controls";
 import { DownloadDialog, ListenDialog, ModelsDialog, SettingsDialog, VoiceDialog, megabytes } from "./dialogs";
 import { Icon, type IconName } from "./icons";
 import { keyLabel } from "./keys";
@@ -62,8 +62,8 @@ export default function App() {
     ];
     void api.snapshot().then((snap) => {
       setData(snap);
-      const parakeet = snap.models.find((m) => m.key === "parakeet");
-      if (parakeet && !parakeet.installed) setAsked(["mic", "listen"]); // premier lancement
+      const stt = ["parakeet", "nemotron", "canary"]; // aucune reconnaissance installée : premier lancement
+      if (!snap.models.some((m) => stt.includes(m.key) && m.installed)) setAsked(["mic", "listen"]);
     }, fail);
     loadDevices();
     loadApps();
@@ -102,7 +102,7 @@ export default function App() {
   }, [micOn, listenOn]);
 
   if (!data) return error ? <p className="error page">{error}</p> : null;
-  const { view: { settings: s, preset }, phases, lines, platform } = data;
+  const { view: { settings: s, preset, preset_models: presetModels }, phases, lines, platform } = data;
   const needed = { mic: data.view.needed_mic, listen: data.view.needed_listen };
   const latency = (scope: Scope) => lines.filter((l) => l.scope === scope).slice(-20).map((l) => l.line.latency_ms);
   const cable = devices?.cable;
@@ -132,6 +132,7 @@ export default function App() {
   const talk = (onoff: boolean) => () => void api.talk(onoff);
 
   return (
+    <Failure value={{ text: error, clear: () => setError(null) }}>
     <div className="home">
       <main>
         <nav>
@@ -173,7 +174,7 @@ export default function App() {
           {micOn && phases.mic.text.startsWith("touche illisible") && (
             <p className="hint">La touche ne peut pas être lue ici : utilise le bouton ci-dessous{platform === "linux" && ", ou ajoute ton compte au groupe « input »"}.</p>
           )}
-          {download?.active && !asked && (
+          {download?.active && !asked && panel !== "modeles" && (
             <button onClick={() => setAsked([])}>Téléchargement : {megabytes(download.done)} sur {megabytes(download.total)}</button>
           )}
         </div>
@@ -204,21 +205,21 @@ export default function App() {
         </div>
       </aside>
 
-      {error && (
-        <div className="toast" role="alert"><span>{error}</span><button className="ghost" onClick={() => setError(null)} aria-label="Fermer"><Icon name="close" size={18} /></button></div>
-      )}
+      {!panel && !asked && <div className="toast"><FailureNote /></div>}
       {panel === "voix" && <VoiceDialog s={s} set={set} onClose={() => setPanel(null)} voices={data.voices} models={data.models} />}
       {panel === "ecoute" && <ListenDialog s={s} set={set} onClose={() => setPanel(null)} />}
-      {panel === "modeles" && <ModelsDialog s={s} set={set} onClose={() => setPanel(null)} models={data.models} />}
+      {panel === "modeles" && <ModelsDialog s={s} set={set} onClose={() => setPanel(null)} models={data.models}
+        used={[...needed.mic, ...needed.listen]} download={download} fail={fail} />}
       {panel === "reglages" && (
         <SettingsDialog s={s} set={set} onClose={() => setPanel(null)} presets={data.presets} preset={preset}
-          setPresets={(presets) => setData((d) => d && { ...d, presets })} devices={devices} reloadDevices={loadDevices}
+          models={data.models} presetModels={presetModels} setPresets={(presets) => setData((d) => d && { ...d, presets })} devices={devices} reloadDevices={loadDevices}
           platform={platform} version={data.version} fail={fail} />
       )}
       {asked && (
         <DownloadDialog key={asked.join()} scopes={asked} needed={needed} models={data.models} download={download}
-          phases={phases} onClose={() => setAsked(null)} fail={fail} />
+          presets={data.presets} preset={preset} presetModels={presetModels} phases={phases} onClose={() => setAsked(null)} fail={fail} />
       )}
     </div>
+    </Failure>
   );
 }

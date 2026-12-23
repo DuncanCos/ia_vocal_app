@@ -126,10 +126,21 @@ impl Drop for Unload {
 }
 
 /// Lecteur détaché : IA Vocal exclut ses propres sous-processus.
-fn paplay(wav: &std::path::Path, device: &str) -> u32 {
-    let cmd = format!("paplay --device={device} '{}' >/dev/null 2>&1 & echo $!", wav.display());
+/// Lecteur détaché, arrêté à la fin : laissé en marche, PipeWire le déplacerait
+/// vers les vrais haut-parleurs quand sa sortie temporaire disparaît.
+struct Player(u32);
+
+impl Drop for Player {
+    fn drop(&mut self) {
+        let pid = self.0.to_string();
+        let _ = std::process::Command::new("kill").arg(pid).stderr(std::process::Stdio::null()).status();
+    }
+}
+
+fn paplay(wav: &std::path::Path, device: &str) -> Player {
+    let cmd = format!("exec paplay --device={device} '{}' >/dev/null 2>&1 & echo $!", wav.display());
     let out = std::process::Command::new("sh").args(["-c", &cmd]).output().unwrap();
-    String::from_utf8_lossy(&out.stdout).trim().parse().unwrap()
+    Player(String::from_utf8_lossy(&out.stdout).trim().parse().unwrap())
 }
 
 fn write_wav(path: &std::path::Path, hz: f32, seconds: f32) {
@@ -161,7 +172,8 @@ fn one_application() {
     write_wav(&b, 1000.0, 1.0);
     let audio = Linux::default();
 
-    let pid = paplay(&a, "iav_t_app");
+    let player = paplay(&a, "iav_t_app");
+    let pid = player.0;
     std::thread::sleep(Duration::from_millis(400));
     let apps = audio.apps().unwrap();
     let app = apps.iter().find(|x| x.pid == pid).expect("application absente de la liste").clone();
@@ -176,7 +188,7 @@ fn one_application() {
     assert!(first.len() > 12_000 && purity(&first, 440.0) > 0.9);
 
     // Application relancée : nouveau processus, capté tout seul.
-    paplay(&b, "iav_t_app");
+    let _relaunched = paplay(&b, "iav_t_app");
     let second = collect(&rx, 2.0);
     let sound = loud(&second);
     println!("relancée : {:.2} s, pureté {:.3}", sound.len() as f32 / 16e3, purity(&sound, 1000.0));
