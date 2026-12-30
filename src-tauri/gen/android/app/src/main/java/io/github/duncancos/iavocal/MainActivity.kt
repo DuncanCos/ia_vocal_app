@@ -7,9 +7,11 @@ import androidx.activity.enableEdgeToEdge
 
 class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
-    // L'interface est toujours sombre : icônes du système claires.
-    val dark = SystemBarStyle.dark(Color.TRANSPARENT)
-    enableEdgeToEdge(dark, dark)
+    // En haut, la moitié claire de la personne en face ; en bas, la mienne, sombre.
+    enableEdgeToEdge(
+      SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+      SystemBarStyle.dark(Color.TRANSPARENT),
+    )
     super.onCreate(savedInstanceState)
   }
 }

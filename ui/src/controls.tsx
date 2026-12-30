@@ -17,7 +17,8 @@ export function FailureNote() {
   );
 }
 
-export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+/** `tone` : l'encre de la fenêtre, la mienne ou celle des autres. */
+export function Dialog({ title, onClose, children, tone = "them" }: { title: string; onClose: () => void; children: ReactNode; tone?: "me" | "them" }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   useEffect(() => {
@@ -26,7 +27,7 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
     return () => d.close();
   }, []);
   return (
-    <dialog ref={ref} aria-labelledby={id} onCancel={(e) => { e.preventDefault(); onClose(); }}
+    <dialog ref={ref} className={tone} aria-labelledby={id} onCancel={(e) => { e.preventDefault(); onClose(); }}
       onClick={(e) => e.target === ref.current && onClose()}>
       <div className="dialog">
         <header>

@@ -20,7 +20,7 @@ export function VoiceDialog({ s, set, onClose, voices, models, devices, running,
   const current = list.find((v) => v.id === (s.lang === "en" ? s.voice_en : s.voice_ru));
   const absent = current && toDownload(models, [current.model]);
   return (
-    <Dialog title="Ma voix" onClose={onClose}>
+    <Dialog title="Ma voix" onClose={onClose} tone={phone ? "them" : "me"}>
       <Group title="Voix traduite">
         <Field label="Je parle français, on entend">
           <Select value={s.lang} onChange={(lang) => set({ lang: lang as Settings["lang"] })}

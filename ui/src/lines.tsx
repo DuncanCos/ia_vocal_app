@@ -1,41 +1,41 @@
-// Fil des phrases : ma voix traduite et sous-titres de l'écoute.
+// Phrases d'un côté : les miennes traduites, ou celles des autres en français.
 import { useEffect, useRef } from "react";
-import type { Entry, Settings } from "./api";
+import type { Entry, Scope, Settings } from "./api";
 
-const COLORS = ["#7cc4ff", "#ffb86b", "#8ee59b", "#ff8fc6", "#c9a2ff", "#ffe27a", "#6fe3d6", "#ff9b85"];
-export const voiceColor = (voice: number | null) => (voice === null ? "#e6e6eb" : COLORS[voice % COLORS.length]);
+/** Une couleur par voix : sur l'encre claire, puis sur fond sombre (sous-titres flottants). */
+const COLORS = [
+  ["#1f3fa8", "#a9c1ff"], ["#4a0e1f", "#ffb9a8"], ["#0b5a4c", "#8fe3cb"], ["#74288a", "#e0b3f2"],
+  ["#7f3600", "#ffc48a"], ["#9b1238", "#ffa3bc"], ["#23536f", "#a9d8ee"], ["#4d4800", "#e3dc8a"],
+];
+export const voiceColor = (voice: number | null, dark = false) =>
+  voice === null ? undefined : COLORS[voice % COLORS.length][dark ? 1 : 0];
 
-function LineItem({ entry: { scope, line }, settings }: { entry: Entry; settings: Settings }) {
-  const times = [`reconnaissance ${line.stt_ms} ms`, `traduction ${line.trad_ms} ms`];
-  if (scope === "mic") times.push(`voix ${line.tts_ms} ms`);
-  const who = scope === "mic" ? "Moi" : line.voice === null ? "Quelqu'un" : `Voix ${line.voice + 1}`;
-  const color = scope === "mic" ? undefined : settings.voices ? voiceColor(line.voice) : "var(--listen-text)";
-  return (
-    <li className={scope}>
-      <p className="who">
-        <span style={{ color }}>{who}</span>
-        <span className="delay" title={times.join(", ")}>{line.latency_ms} ms</span>
-      </p>
-      {line.src !== line.dst && <p className="src">{line.src}</p>}
-      <p className="dst" style={{ color }}>{line.dst}</p>
-    </li>
-  );
-}
-
-export function Feed({ entries, settings }: { entries: Entry[]; settings: Settings }) {
+export function Said({ entries, scope, settings, empty }: { entries: Entry[]; scope: Scope; settings: Settings; empty: string }) {
   const list = useRef<HTMLOListElement>(null);
   const stuck = useRef(true); // reste en bas, sauf si on remonte lire
+  const lines = entries.filter((e) => e.scope === scope).map((e) => e.line);
   useEffect(() => {
     if (stuck.current && list.current) list.current.scrollTop = list.current.scrollHeight;
-  }, [entries]);
+  }, [lines.length]);
   return (
-    <ol className="feed" ref={list} aria-live="polite"
+    <ol className="said" ref={list} aria-live="polite"
       onScroll={(e) => {
         const el = e.currentTarget;
         stuck.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
       }}>
-      {entries.length === 0 && <li className="empty">Ce que tu dis et ce que tu écoutes s'affichera ici, avec la traduction.</li>}
-      {entries.map((e, i) => <LineItem key={i} entry={e} settings={settings} />)}
+      {lines.length === 0 && <li className="empty">{empty}</li>}
+      {lines.map((line, i) => {
+        const color = scope === "listen" && settings.voices ? voiceColor(line.voice) : undefined;
+        const times = [`reconnaissance ${line.stt_ms} ms`, `traduction ${line.trad_ms} ms`];
+        if (scope === "mic") times.push(`voix ${line.tts_ms} ms`);
+        return (
+          <li key={i} style={{ color }} title={`${line.latency_ms} ms : ${times.join(", ")}`}>
+            {scope === "listen" && settings.voices && <p className="who">{line.voice === null ? "Quelqu'un" : `Voix ${line.voice + 1}`}</p>}
+            {line.src !== line.dst && <p className="src">{line.src}</p>}
+            <p className="dst">{line.dst}</p>
+          </li>
+        );
+      })}
     </ol>
   );
 }

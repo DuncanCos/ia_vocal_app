@@ -53,7 +53,7 @@ export default function Overlay() {
         {lines.map(({ line }) => (
           <div key={line.id}>
             {line.lang !== "fr" && <p className="caption-src">{line.src}</p>}
-            <p className="caption" style={view.voices ? { color: voiceColor(line.voice) } : undefined}>{line.dst}</p>
+            <p className="caption" style={view.voices ? { color: voiceColor(line.voice, true) } : undefined}>{line.dst}</p>
           </div>
         ))}
       </div>

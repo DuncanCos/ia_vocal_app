@@ -17,6 +17,8 @@ Traduction vocale en temps réel, Rust + Tauri 2 + React. Remplace la version Py
 - `sherpa-onnx` reste en **1.13.8** : la 2.x a retiré espeak-ng, donc les voix russes et Inflect. Il fournit aussi l'ONNX Runtime de la traduction (`ort_shared.rs`).
 - Rien d'affiché ne doit être grisé ou sans effet sans le dire à côté. Une voix ou un modèle ajouté : lancer `IAV_MODELS=$PWD/models cargo test --release -p ia-vocal-core --test choices -- --include-ignored` (chaque voix installée doit parler).
 - Un nouveau modèle se décrit dans `Model::notes` (`registry.rs`) : rayon et rôle affichés dans « Modèles ».
+- Apparence : deux encres, `--me` (bordeaux, moi) et `--them` (glacier, les autres), dans `ui/src/style.css`. Chaque zone porte la classe `.me` ou `.them` et n'utilise que les variables de thème ; la braise (`--live`) est réservée à « ça écoute ». Tout texte garde un contraste d'au moins 4,5. `Wave.tsx` dessine la frontière : une bande étroite, immobile quand rien n'écoute (0,4 % d'un cœur au repos, 9 % en marche, WebKitGTK). Le site (`site/`) reprend les mêmes couleurs.
+- Icône : `src-tauri/icons/icon.svg`, puis `npx tauri icon` ; le premier plan Android est refait à part (cercle seul sur fond bordeaux).
 - Une erreur passe par `Failure` (`controls.tsx`) : une fenêtre ouverte cache le reste de la page.
 - Un réglage qui demande un redémarrage doit figurer dans `Settings::restarts`.
 - Bibliothèques sherpa Windows en `/MT` : d'où `crt-static` dans `.cargo/config.toml`.

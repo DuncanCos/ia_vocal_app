@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import Face from "./Face";
 import Overlay from "./Overlay";
+import "@fontsource-variable/geologica/wght.css";
 import "./style.css";
 
 const overlay = location.hash === "#overlay";

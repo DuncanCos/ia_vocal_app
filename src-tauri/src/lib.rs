@@ -81,7 +81,7 @@ fn open_main(handle: &AppHandle, visible: bool) -> tauri::Result<WebviewWindow> 
         .title("IA Vocal")
         .inner_size(1120.0, 740.0)
         .min_inner_size(360.0, 520.0)
-        .background_color(tauri::window::Color(0x10, 0x10, 0x16, 0xff))
+        .background_color(tauri::window::Color(0x4a, 0x0e, 0x1f, 0xff))
         .visible(visible);
     #[cfg(mobile)]
     let _ = visible;

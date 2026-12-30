@@ -7,6 +7,7 @@ import { Failure, FailureNote, Select } from "./controls";
 import { DownloadDialog, ModelsDialog, VoiceDialog, megabytes } from "./dialogs";
 import { Icon } from "./icons";
 import { useProgram } from "./program";
+import Wave, { type Voices } from "./Wave";
 
 const WORDS = {
   fr: { talk: "Parler français", on: "Je t'écoute", wait: "Chargement", empty: "Touche le bouton et parle. Ce qu'on te répond s'affiche ici." },
@@ -38,12 +39,12 @@ function Side({ lang, scope, phase, lines, onTalk }:
   const running = phase.kind === "running";
   const mine = (e: Entry) => e.scope === scope;
   return (
-    <section className={`side ${scope}`} lang={lang}>
+    <section className={`side ${lang === "fr" ? "me" : "them"}${running ? " on" : ""}`} lang={lang}>
       <ol ref={list} aria-live="polite">
         {lines.length === 0 && <li className="empty">{words.empty}</li>}
         {lines.map((e, i) => <li key={i} className={mine(e) ? "own" : "heard"}>{mine(e) ? e.line.src : e.line.dst}</li>)}
       </ol>
-      <button className="speak" aria-pressed={running} disabled={phase.kind === "busy"} onClick={onTalk}>
+      <button className="go" aria-pressed={running} disabled={phase.kind === "busy"} onClick={onTalk}>
         <Icon name="mic" size={26} />
         {phase.kind === "busy" ? words.wait : running ? words.on : words.talk}
       </button>
@@ -54,21 +55,21 @@ function Side({ lang, scope, phase, lines, onTalk }:
 export default function Face() {
   const { data, asked, setAsked, download, error, clear, fail, set } = useProgram();
   const [panel, setPanel] = useState<"voix" | "modeles" | null>(null);
-  const root = useRef<HTMLDivElement>(null);
+  const levels = useRef<Voices>({ micLevel: 0, listenLevel: 0 });
   const phases = data?.phases;
   const active: Scope | null = phases?.mic.kind === "running" ? "mic" : phases?.listen.kind === "running" ? "listen" : null;
 
-  // Niveau du micro, autour du bouton de la personne qui parle.
+  // Niveau du micro : l'onde entre les deux moitiés.
   useEffect(() => {
     if (!active) return;
     const timer = setInterval(async () => {
       if (document.hidden) return;
-      const [mic, , listen] = await api.levels();
-      root.current?.style.setProperty("--level", String(Math.min(1, (active === "mic" ? mic : listen) * 6)));
-    }, 80);
+      const [micLevel, , listenLevel] = await api.levels();
+      levels.current = { micLevel, listenLevel };
+    }, 50);
     return () => {
       clearInterval(timer);
-      root.current?.style.setProperty("--level", "0");
+      levels.current = { micLevel: 0, listenLevel: 0 };
     };
   }, [active]);
 
@@ -80,7 +81,7 @@ export default function Face() {
     return () => document.removeEventListener("visibilitychange", hide);
   }, [active]);
 
-  if (!data || !phases) return error ? <p className="error page">{error}</p> : null;
+  if (!data || !phases) return error ? <p className="error page me">{error}</p> : null;
   const s = data.view.settings;
   const needed = { mic: data.view.needed_mic, listen: data.view.needed_listen };
   const talk = (scope: Scope) => () => void microphone().then(() => api.toggle(scope)).catch(fail);
@@ -90,13 +91,19 @@ export default function Face() {
 
   return (
     <Failure value={{ text: error, clear }}>
-      <div className="face" ref={root}>
+      <div className="face">
         <Side lang={s.lang} scope="listen" phase={phases.listen} lines={data.lines} onTalk={talk("listen")} />
-        <div className="middle">
-          <Select value={s.lang} label="Langue de la personne en face" onChange={(lang) => change({ lang: lang as Lang })}
-            options={[{ value: "en", label: "Français et anglais" }, { value: "ru", label: "Français et russe" }]} />
-          <button className="ghost" onClick={() => setPanel("voix")} aria-label="Voix et réglages"><Icon name="sliders" /></button>
-          <button className="ghost" onClick={() => setPanel("modeles")} aria-label="Modèles"><Icon name="cube" /></button>
+        <div className="seam">
+          <Wave state={levels} running={active !== null} first="them" />
+          <div className="middle">
+            <span className="langs">
+              Français<Icon name="swap" size={18} />{s.lang === "en" ? "English" : "Русский"}
+              <Select value={s.lang} label="Langue de la personne en face" onChange={(lang) => change({ lang: lang as Lang })}
+                options={[{ value: "en", label: "Français et anglais" }, { value: "ru", label: "Français et russe" }]} />
+            </span>
+            <button onClick={() => setPanel("voix")} aria-label="Voix et réglages"><Icon name="sliders" size={20} /></button>
+            <button onClick={() => setPanel("modeles")} aria-label="Modèles"><Icon name="cube" size={20} /></button>
+          </div>
         </div>
         <Side lang="fr" scope="mic" phase={phases.mic} lines={data.lines} onTalk={talk("mic")} />
 

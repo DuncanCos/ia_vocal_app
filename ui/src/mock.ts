@@ -37,7 +37,11 @@ const models = [
 ];
 const line = (scope: "mic" | "listen", id: number, src: string, dst: string, lang = "", voice: number | null = null): Entry =>
   ({ scope, line: { id, src, dst, lang, voice, stt_ms: 128, trad_ms: 36, tts_ms: scope === "mic" ? 381 : 0, latency_ms: scope === "mic" ? 545 : 237 } });
-const lines: Entry[] = [
+const phone = query.get("os") === "android";
+const lines: Entry[] = phone ? [
+  line("mic", 1, "Bonsoir ! On peut avoir la table près de la fenêtre ?", "Good evening! Could we have the table by the window?"),
+  line("listen", 1, "Of course. Is it for two?", "Bien sûr. C'est pour deux personnes ?", "en"),
+] : [
   line("listen", 1, "Hey, are you there? We're about to start the raid.", "Hé, tu es là ? On va commencer le raid.", "en", 0),
   line("mic", 1, "Oui, j'arrive, laissez-moi deux minutes.", "Yes, I'm coming, give me two minutes."),
   line("listen", 2, "Take your time, we still need a healer.", "Prends ton temps, il nous manque encore un soigneur.", "en", 1),
@@ -53,7 +57,7 @@ const snapshot = (): Snapshot => ({
     { name: "Soirée jeu", description: "", builtin: false },
   ],
   phases: active
-    ? { mic: { kind: "running", text: "" }, listen: { kind: "running", text: "Discord" } }
+    ? { mic: { kind: "running", text: "" }, listen: phone ? { kind: "idle", text: "" } : { kind: "running", text: "Discord" } }
     : { mic: { kind: "idle", text: "" }, listen: { kind: "idle", text: "" } },
   models, lines: active ? lines : [],
   voices: [
