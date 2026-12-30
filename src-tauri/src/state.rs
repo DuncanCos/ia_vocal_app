@@ -166,6 +166,8 @@ impl Ui {
 enum Job {
     Toggle(Scope),
     Start(Scope),
+    /// Charge les modèles d'avance.
+    Warm,
     /// Réglages changés : redémarre ce qui tourne (ma voix, écoute).
     Apply(bool, bool),
     Quit(Sender<()>),
@@ -336,6 +338,16 @@ impl App {
         let _ = self.jobs.send(Job::Toggle(scope));
     }
 
+    /// Démarre, ou redémarre si ça tournait déjà : coupe la voix en cours.
+    pub fn restart(&self, scope: Scope) {
+        let _ = self.jobs.send(Job::Start(scope));
+    }
+
+    /// Bouton à maintenir : sans cela, le premier appui attendrait plusieurs secondes.
+    pub fn warm(&self) {
+        let _ = self.jobs.send(Job::Warm);
+    }
+
     /// Arrêt complet, attendu au plus 3 s.
     pub fn quit(&self) {
         let (tx, rx) = crossbeam_channel::bounded(1);
@@ -353,6 +365,11 @@ impl App {
                 Ok(Job::Toggle(scope)) if self.engine.running(scope) => self.stop(scope),
                 Ok(Job::Toggle(scope)) => self.start(scope, true),
                 Ok(Job::Start(scope)) => self.start(scope, false),
+                Ok(Job::Warm) => {
+                    if let Err(e) = self.engine.warm(&self.settings()) {
+                        log::warn!("chargement d'avance : {e:#}");
+                    }
+                }
                 Ok(Job::Apply(mic, listen)) => {
                     pending = (pending.0 | mic, pending.1 | listen);
                     settled = Instant::now() + SETTLE;

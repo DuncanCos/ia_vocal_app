@@ -72,6 +72,17 @@ pub fn toggle(app: Shared, scope: Chain) {
     app.toggle(scope.into());
 }
 
+/// Téléphone, bouton tenu : (re)démarre un côté.
+#[tauri::command]
+pub fn start(app: Shared, scope: Chain) {
+    app.restart(scope.into());
+}
+
+#[tauri::command]
+pub fn warm(app: Shared) {
+    app.warm();
+}
+
 /// Bouton « maintenir pour parler ».
 #[tauri::command]
 pub fn talk(app: Shared, on: bool) {

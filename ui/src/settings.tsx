@@ -188,13 +188,26 @@ function Quality({ s, set, data, phone, fail }: Props) {
   );
   if (phone) {
     return (
-      <Group title="Le micro">
-        {noise}
-        {pause}
-        {theirs}
-        <Check label="Atténuer le bruit de fond" checked={s.denoise} onChange={(denoise) => set({ denoise })}
-          hint="Pour la personne en face, dans un lieu bruyant. Demande 9 Mo de plus." />
-      </Group>
+      <>
+        <Group title="Bouton pour parler">
+          <div className="segmented" role="radiogroup" aria-label="Bouton pour parler">
+            <button role="radio" aria-checked={!s.ptt} onClick={() => set({ ptt: false })}>Toucher</button>
+            <button role="radio" aria-checked={s.ptt} onClick={() => set({ ptt: true })}>Maintenir</button>
+          </div>
+          <p className="hint">{s.ptt
+            ? "J'écoute tant que tu appuies, et je traduis quand tu relâches. Pratique quand il y a du bruit. Pareil pour la personne en face."
+            : "Un appui pour commencer, un autre pour arrêter. Je traduis à chaque silence."}</p>
+        </Group>
+        {!s.ptt && (
+          <Group title="Le micro">
+            {noise}
+            {pause}
+            {theirs}
+            <Check label="Atténuer le bruit de fond" checked={s.denoise} onChange={(denoise) => set({ denoise })}
+              hint="Pour la personne en face, dans un lieu bruyant. Demande 9 Mo de plus." />
+          </Group>
+        )}
+      </>
     );
   }
   return (

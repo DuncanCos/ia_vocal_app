@@ -20,6 +20,8 @@ Traduction vocale en temps réel, Rust + Tauri 2 + React. Remplace la version Py
 - Une erreur montrée se comprend sans rien connaître au programme (`download::explain`) ; le détail technique va au journal.
 - L'état affiché est l'état réel : `Meter` distingue j'écoute, je traduis (`working`), je parle (`saying`).
 - Ergonomie : 48 px au moins au doigt (`.face`), 3:1 pour les bords et le contour de sélection (`--edge`, `--focus`), 44 caractères par ligne de sous-titre, « Retour » ferme la fenêtre ouverte.
+- Téléphone, « Maintenir » (`ptt`) : le même `Engine::talk` sert aux deux côtés, un seul tourne à la fois. Le micro se referme après 15 s sans appui ; les modèles sont chargés à l'ouverture (`warm`), sinon le premier appui perd plusieurs secondes de parole. Appuyer pendant que la voix parle redémarre le côté : le micro est muet pendant qu'elle parle.
+- Émulateur : après un démarrage à froid, le premier son injecté dans le micro n'est que du silence.
 - Android coupe le réseau d'une application quittée : `DownloadService` l'accompagne pendant un téléchargement.
 - Apparence : deux encres, `--me` (bordeaux, moi) et `--them` (glacier, les autres), dans `ui/src/style.css`. Chaque zone porte la classe `.me` ou `.them` et n'utilise que les variables de thème ; la braise (`--live`) est réservée à « ça écoute ». Tout texte garde un contraste d'au moins 4,5. `Wave.tsx` dessine la frontière : une bande étroite, immobile quand rien n'écoute (0,4 % d'un cœur au repos, 9 % en marche, WebKitGTK). Le site (`site/`) reprend les mêmes couleurs.
 - Icône : `src-tauri/icons/icon.svg`, puis `npx tauri icon` ; le premier plan Android est refait à part (cercle seul sur fond bordeaux).

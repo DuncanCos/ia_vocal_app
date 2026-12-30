@@ -11,7 +11,7 @@ Réécriture complète en Rust de la version Python (`../ia_vocal`), décidée l
 | 3. Écoute | une application ou tout le PC, musique atténuée, une couleur par voix | fait sur Linux ; Windows écrit, jamais lancé |
 | 4. Interface | accueil, réglages, préréglages, sous-titres flottants, zone de notification | fait sur Linux ; Windows écrit, jamais lancé |
 | 5. Android | conversation face à face, puis sous-titres | face à face marche dans l'émulateur (Android 17) ; jamais lancé sur un vrai téléphone |
-| 6. Livraison | installateurs Windows et Linux, APK, licences | AppImage, RPM, deb et installateur Windows construits par la CI, version 0.3.0 publiée sur ia-vocal.dunkan.xyz ; APK construit et signé à la main |
+| 6. Livraison | installateurs Windows et Linux, APK, licences | AppImage, RPM, deb et installateur Windows construits par la CI, version 0.3.0 publiée (0.3.1 pour Android) sur ia-vocal.dunkan.xyz ; APK construit et signé à la main |
 
 ## À faire
 

@@ -245,6 +245,8 @@ progress::-moz-progress-bar { background: var(--live); }
 /* doigt : 48 px au moins */
 .face :is(button, select, input[type="range"], .check) { min-height: 48px; }
 .face .go { min-height: 4.25rem; }
+.go[aria-disabled="true"] { opacity: 0.55; }
+.go.hold { touch-action: none; -webkit-touch-callout: none; }
 .face .ghost { min-width: 48px; align-items: center; justify-content: center; }
 .face .check { align-items: center; }
 .face .toast { left: 1rem; right: 1rem; transform: none; max-width: none; bottom: calc(7.2rem + env(safe-area-inset-bottom)); }

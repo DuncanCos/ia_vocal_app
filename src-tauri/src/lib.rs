@@ -141,6 +141,8 @@ pub fn run() {
             commands::snapshot,
             commands::update,
             commands::toggle,
+            commands::start,
+            commands::warm,
             commands::talk,
             commands::levels,
             commands::preview_voice,

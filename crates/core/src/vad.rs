@@ -93,6 +93,20 @@ struct Ptt {
     held: usize,
     min_frames: usize,
     max_samples: usize,
+    /// Trames gardées après le relâchement, et celles qui restent à prendre.
+    tail_frames: usize,
+    tail: usize,
+}
+
+/// Où couper une phrase trop longue : au plus calme de ses trois dernières
+/// secondes, plutôt qu'au milieu d'un mot.
+fn quietest(audio: &[f32]) -> usize {
+    const SPAN: usize = 5; // 160 ms
+    let energy: Vec<f32> = audio.chunks(FRAME).map(|f| f.iter().map(|x| x * x).sum()).collect();
+    let from = energy.len().saturating_sub(3 * SAMPLE_RATE as usize / FRAME);
+    let calm = |i: &usize| energy[*i..*i + SPAN].iter().sum::<f32>();
+    let best = (from..energy.len().saturating_sub(SPAN - 1)).min_by(|a, b| calm(a).total_cmp(&calm(b)));
+    best.map_or(audio.len(), |i| (i + SPAN / 2) * FRAME)
 }
 
 enum Mode {
@@ -129,7 +143,9 @@ impl Segmenter {
         Ok(Self { mode: Mode::Auto(Box::new(auto)), live, live_on: false, next_id: 0 })
     }
 
-    pub fn push_to_talk(cfg: &VadConfig, pressed: KeyPoller, live: bool) -> Self {
+    /// `tail_ms` : audio gardé après le relâchement, quand le doigt part avant la
+    /// dernière syllabe ou que le micro arrive en retard.
+    pub fn push_to_talk(cfg: &VadConfig, pressed: KeyPoller, live: bool, tail_ms: u32) -> Self {
         let frames = |ms: u32| (ms * SAMPLE_RATE / 1000) as usize / FRAME;
         let ptt = Ptt {
             pressed,
@@ -140,6 +156,8 @@ impl Segmenter {
             held: 0,
             min_frames: frames(cfg.min_speech_ms).max(1),
             max_samples: frames(cfg.max_segment_ms).max(1) * FRAME,
+            tail_frames: frames(tail_ms),
+            tail: 0,
         };
         Self { mode: Mode::Ptt(ptt), live, live_on: false, next_id: 0 }
     }
@@ -222,21 +240,31 @@ impl Segmenter {
     fn feed_ptt(&mut self, frame: &[f32], out: &mut dyn FnMut(SttItem)) -> bool {
         let Mode::Ptt(p) = &mut self.mode else { return false };
         let mut done = None;
-        if (p.pressed)() {
+        let down = (p.pressed)();
+        let tail = !down && p.active && p.tail > 0;
+        if down {
+            p.tail = p.tail_frames;
+        } else if tail {
+            p.tail -= 1;
+        }
+        if down || tail {
             if !p.active {
                 p.active = true;
                 p.held = 0;
                 p.buf = p.pre_roll.drain(..).flatten().collect();
             }
             p.buf.extend_from_slice(frame);
-            p.held += 1;
+            p.held += down as usize;
             if self.live {
                 let samples = if self.live_on { frame.to_vec() } else { p.buf.clone() };
                 out(SttItem::Live { samples, start: !self.live_on });
                 self.live_on = true;
             }
             if p.buf.len() >= p.max_samples {
-                done = Some(std::mem::take(&mut p.buf));
+                // En continu, tout est déjà parti à la reconnaissance.
+                let cut = if self.live { p.buf.len() } else { quietest(&p.buf) };
+                let rest = p.buf.split_off(cut);
+                done = Some(std::mem::replace(&mut p.buf, rest));
             }
         } else {
             if p.active {
@@ -286,7 +314,7 @@ mod tests {
         let key = Arc::new(AtomicBool::new(false));
         let poll = key.clone();
         let cfg = VadConfig::mic(&Default::default());
-        let mut s = Segmenter::push_to_talk(&cfg, Box::new(move || poll.load(Ordering::Relaxed)), false);
+        let mut s = Segmenter::push_to_talk(&cfg, Box::new(move || poll.load(Ordering::Relaxed)), false, 0);
         let mut got = Vec::new();
         let mut run = |s: &mut Segmenter, down: bool, n: usize| {
             key.store(down, Ordering::Relaxed);
@@ -300,5 +328,42 @@ mod tests {
         run(&mut s, true, 30);
         run(&mut s, false, 1);
         assert_eq!(got, [30 + 6]); // 200 ms de pré-roll = 6 trames
+    }
+
+    /// Doigt : la fin du dernier mot est gardée, un effleurement ne compte pas.
+    #[test]
+    fn a_released_button_keeps_the_last_syllable() {
+        let key = Arc::new(AtomicBool::new(false));
+        let poll = key.clone();
+        let cfg = VadConfig::mic(&Default::default());
+        let mut s = Segmenter::push_to_talk(&cfg, Box::new(move || poll.load(Ordering::Relaxed)), false, 256);
+        let mut got = Vec::new();
+        let mut speaking = Vec::new();
+        for (down, n) in [(false, 20), (true, 3), (false, 20), (true, 30), (false, 4), (true, 10), (false, 9)] {
+            key.store(down, Ordering::Relaxed);
+            for _ in 0..n {
+                let on = s.feed(&[0.1; FRAME], &mut |i| if let SttItem::Segment(x) = i { got.push(x.audio.len() / FRAME) });
+                speaking.push(on);
+            }
+        }
+        // Rappuyé avant la fin des 8 trames de queue : la même phrase continue.
+        assert_eq!(got, [6 + 30 + 4 + 10 + 8]);
+        assert_eq!(speaking.last(), Some(&false));
+    }
+
+    #[test]
+    fn a_long_sentence_is_cut_where_it_is_quiet() {
+        let cfg = VadConfig::mic(&Default::default());
+        let mut s = Segmenter::push_to_talk(&cfg, Box::new(|| true), false, 0);
+        let longest = cfg.max_segment_ms as usize * SAMPLE_RATE as usize / 1000 / FRAME;
+        let pause = longest - 40..longest - 30;
+        let mut got = Vec::new();
+        for i in 0..longest {
+            let level = if pause.contains(&i) { 0.001 } else { 0.1 };
+            s.feed(&[level; FRAME], &mut |x| if let SttItem::Segment(x) = x { got.push(x.audio.len() / FRAME) });
+        }
+        assert!(got.len() == 1 && pause.contains(&got[0]), "{got:?}, pause {pause:?}");
+        let Mode::Ptt(p) = &s.mode else { unreachable!() };
+        assert_eq!(p.buf.len() / FRAME + got[0], longest); // rien de perdu
     }
 }

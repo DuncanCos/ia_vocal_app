@@ -1916,7 +1916,7 @@ dependencies = [
 
 [[package]]
 name = "ia-vocal"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "anyhow",
  "crossbeam-channel",
@@ -1940,7 +1940,7 @@ dependencies = [
 
 [[package]]
 name = "ia-vocal-audio"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "anyhow",
  "crossbeam-channel",
@@ -1956,7 +1956,7 @@ dependencies = [
 
 [[package]]
 name = "ia-vocal-cli"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -1971,7 +1971,7 @@ dependencies = [
 
 [[package]]
 name = "ia-vocal-core"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "anyhow",
  "bzip2 0.6.1",

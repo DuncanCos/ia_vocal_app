@@ -53,6 +53,7 @@ pub struct Settings {
     pub vad: VadModel,
     pub threshold: f32,
     pub silence_ms: u32,
+    /// Ne traduire que tant qu'une touche est tenue ; sur téléphone, le bouton de chacun.
     pub ptt: bool,
     pub ptt_key: String,
     /// Accélère un peu la voix quand des phrases attendent d'être lues.
@@ -149,7 +150,9 @@ impl Settings {
             let voice = (s.lang, s.voice().to_string(), s.speed.to_bits(), s.catch_up);
             (s.stt, vad, voice, s.monitor, s.input_device.clone(), s.output_device.clone())
         };
-        let listen = |s: &Self| (s.listen_target.clone(), s.listen_lang, s.listen_silence_ms, s.voices, s.denoise);
+        let listen = |s: &Self| {
+            (s.listen_target.clone(), s.listen_lang, s.listen_silence_ms, s.voices, s.denoise, PHONE && s.ptt)
+        };
         (mic(self) != mic(old), listen(self) != listen(old))
     }
 

@@ -28,6 +28,10 @@ use crate::voices::VoiceTracker;
 
 const VOICE_THRESHOLD: f32 = 0.5;
 const LONGEST_TURN: Duration = Duration::from_secs(10);
+/// Bouton tenu : c'est lui qui dit quand la personne a fini, pas le bruit.
+const HELD_TURN: Duration = Duration::from_secs(600);
+/// Audio gardé après avoir relâché le bouton du téléphone.
+const RELEASE_MS: u32 = 250;
 
 /// État partagé d'une chaîne, lu par l'interface.
 #[derive(Clone, Default)]
@@ -70,7 +74,7 @@ pub struct Engine {
     voices: Mutex<Option<(Target, Arc<Mutex<VoiceTracker>>)>>,
     /// Aperçu d'une voix en cours de lecture.
     sample: Mutex<Option<Arc<dyn Sink>>>,
-    /// Bouton « maintenir pour parler » de l'interface.
+    /// Bouton « maintenir pour parler » de l'interface ; sur téléphone, celui des deux personnes.
     pub talk: Arc<AtomicBool>,
     pub mic_meter: Meter,
     pub listen_meter: Meter,
@@ -216,6 +220,18 @@ impl Engine {
         Err(anyhow!("Il manque : {}. Télécharge-les d'abord.", names.join(", ")))
     }
 
+    /// Charge d'avance ce que les deux côtés utilisent, sans ouvrir le micro.
+    pub fn warm(&self, s: &Settings) -> Result<()> {
+        let quiet = |_: &str| {};
+        if reg::missing(self.models.dir(), &reg::mic_models(s)).is_empty() {
+            self.models.mic(s, &quiet)?;
+        }
+        if reg::missing(self.models.dir(), &reg::listen_models(s)).is_empty() {
+            self.models.listen(s, &quiet)?;
+        }
+        Ok(())
+    }
+
     /// Démarre (ou redémarre avec d'autres réglages) la traduction de ma voix.
     pub fn start_mic(&self, s: &Settings) -> Result<()> {
         let mut slot = self.mic.lock();
@@ -242,7 +258,8 @@ impl Engine {
         let segmenter = if s.ptt {
             let talk = self.talk.clone();
             let pressed = move || talk.load(Ordering::Relaxed) || key.as_ref().is_some_and(|k| k());
-            Segmenter::push_to_talk(&vad, Box::new(pressed), m.live)
+            let tail = if self.audio.takes_turns() { RELEASE_MS } else { 0 };
+            Segmenter::push_to_talk(&vad, Box::new(pressed), m.live, tail)
         } else {
             Segmenter::auto(&vad, &reg::path(self.models.dir(), reg::vad_key(s.vad)), None, m.live)?
         };
@@ -284,13 +301,14 @@ impl Engine {
         })?);
         let (emit, out, halted) = (self.emit.clone(), sink.clone(), stop.clone());
         let speaking = self.audio.takes_turns().then(|| self.mic_meter.speaking.clone());
+        let longest = if s.ptt { HELD_TURN } else { LONGEST_TURN };
         let saying = self.mic_meter.saying.clone();
         threads.push(worker("lecture", play_rx, stop.clone(), move |mut chunk: AudioChunk| {
             if let Some(seg) = chunk.first_of.take() {
                 emit(Event::Line { scope: Scope::Mic, line: seg.line() });
             }
             if let Some(speaking) = &speaking {
-                wait_for_silence(speaking, &halted, LONGEST_TURN);
+                wait_for_silence(speaking, &halted, longest);
             }
             saying.store(true, Ordering::Relaxed);
             let played = out.play(&chunk.samples, chunk.sample_rate);
@@ -353,8 +371,13 @@ impl Engine {
         m: ListenModels,
         tracker: Option<Arc<Mutex<VoiceTracker>>>,
     ) -> Result<Running> {
-        let segmenter =
-            Segmenter::auto(&VadConfig::listen(s), &reg::path(self.models.dir(), "silero"), m.denoiser, false)?;
+        // Face à face, la personne d'en face a son propre bouton.
+        let segmenter = if s.ptt && self.audio.takes_turns() {
+            let talk = self.talk.clone();
+            Segmenter::push_to_talk(&VadConfig::mic(s), Box::new(move || talk.load(Ordering::Relaxed)), false, RELEASE_MS)
+        } else {
+            Segmenter::auto(&VadConfig::listen(s), &reg::path(self.models.dir(), "silero"), m.denoiser, false)?
+        };
         let stop = Arc::new(AtomicBool::new(false));
         let (frame_tx, frame_rx) = bounded(400);
         let (stt_tx, stt_rx) = unbounded();
