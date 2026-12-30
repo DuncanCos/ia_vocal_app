@@ -70,7 +70,7 @@ export default function App() {
 
   const target = (a: { exe: string; pid: number }) => JSON.stringify([a.exe, a.pid]);
   const heard = apps.find((a) => a.exe.toLowerCase() === s.listen_target.toLowerCase());
-  const targets = [{ value: target({ exe: "", pid: 0 }), label: "Tout le PC, sauf IA Vocal" }, ...apps.map((a) => ({ value: target(a), label: a.label }))];
+  const targets = [{ value: target({ exe: "", pid: 0 }), label: "Tout le PC" }, ...apps.map((a) => ({ value: target(a), label: a.label }))];
   const chosen = s.listen_target ? target(heard ?? { exe: s.listen_target, pid: 0 }) : targets[0].value;
   if (s.listen_target && !heard) targets.push({ value: chosen, label: `${s.listen_target} (${platform === "windows" ? "fermé" : "silencieux"})` });
 
