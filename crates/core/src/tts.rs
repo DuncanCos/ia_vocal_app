@@ -51,7 +51,8 @@ impl Synthesizer {
                 tokens: file("tokens.txt"),
                 data_dir: file("espeak-ng-data"),
                 lexicon: file(if british { "lexicon-gb-en.txt" } else { "lexicon-us-en.txt" }),
-                lang: Some(if british { "en-gb" } else { "en-us" }.into()),
+                // « en » : l'anglais britannique d'espeak ; sherpa refuse « en-gb ».
+                lang: Some(if british { "en" } else { "en-us" }.into()),
                 ..Default::default()
             };
         } else {

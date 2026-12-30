@@ -143,6 +143,7 @@ input[type="range"]:disabled { opacity: 0.4; }
 .preset { flex: 1; text-align: left; display: flex; flex-direction: column; padding: 0.55rem 0.8rem; background: var(--raised); }
 .preset.on { border-color: var(--mic); background: #241f3d; }
 .preset .size { color: var(--warn); font-size: 0.87rem; }
+code { font-size: 0.95em; padding: 0 0.25rem; border-radius: 4px; background: var(--raised); -webkit-user-select: text; user-select: text; }
 h4 { font-size: 0.87rem; font-weight: 600; color: var(--muted); padding-bottom: 0.4rem; }
 .models { display: grid; gap: 0.4rem; }
 .model { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.6rem 0.8rem; border-radius: 10px;

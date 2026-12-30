@@ -267,4 +267,8 @@ impl Backend for Linux {
     fn key_poller(&self, key: &str) -> Result<Option<KeyPoller>> {
         keys::poller(key)
     }
+
+    fn keys_readable(&self) -> bool {
+        keys::readable()
+    }
 }

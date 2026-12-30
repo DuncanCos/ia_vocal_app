@@ -14,6 +14,7 @@ Traduction vocale en temps réel, Rust + Tauri 2 + React. Remplace la version Py
 
 - Un fil par étape : l'ordre des phrases en dépend. Aucun calcul dans le fil de capture.
 - `sherpa-onnx` reste en **1.13.8** : la 2.x a retiré espeak-ng, donc les voix russes et Inflect. Il fournit aussi l'ONNX Runtime de la traduction (`ort_shared.rs`).
+- Rien d'affiché ne doit être grisé ou sans effet sans le dire à côté. Une voix ou un modèle ajouté : lancer `IAV_MODELS=$PWD/models cargo test --release -p ia-vocal-core --test choices -- --include-ignored` (chaque voix installée doit parler).
 - Un nouveau modèle se décrit dans `Model::notes` (`registry.rs`) : rayon et rôle affichés dans « Modèles ».
 - Une erreur passe par `Failure` (`controls.tsx`) : une fenêtre ouverte cache le reste de la page.
 - Un réglage qui demande un redémarrage doit figurer dans `Settings::restarts`.

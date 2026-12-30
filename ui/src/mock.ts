@@ -82,7 +82,7 @@ export const mock = {
       case "devices": return {
         inputs: [{ id: "a", name: "Ryzen HD Audio Controller Stéréo analogique" }], outputs: [{ id: "b", name: "Haut-parleurs" }],
         cable: { ready: query.get("os") !== "windows", mic: query.get("os") === "windows" ? "CABLE Output (VB-Audio Virtual Cable)" : "IA Vocal (micro virtuel)" },
-        cable_at_login: false,
+        cable_at_login: false, keys_readable: !new URLSearchParams(location.search).has("clavier"),
       };
       case "apps": return [{ exe: "firefox", pid: 12, label: "Firefox (2 flux audio)" }, { exe: "Discord", pid: 34, label: "Discord" }];
       case "autostart": return Boolean(args.on);

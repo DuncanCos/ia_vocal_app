@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, on, type AudibleApp, type Devices, type Download, type Entry, type Phase, type Scope, type Settings, type Snapshot } from "./api";
 import { Failure, FailureNote, Select } from "./controls";
-import { DownloadDialog, ListenDialog, ModelsDialog, SettingsDialog, VoiceDialog, megabytes } from "./dialogs";
+import { DownloadDialog, ListenDialog, ModelsDialog, SettingsDialog, VoiceDialog, megabytes, missingSize } from "./dialogs";
 import { Icon, type IconName } from "./icons";
 import { keyLabel } from "./keys";
 import { Feed } from "./lines";
@@ -54,7 +54,7 @@ export default function App() {
       on("settings", (view) => patch({ view })),
       on("models", (models) => patch({ models })),
       on("line", (e: Entry) => setData((d) => d && { ...d, lines: [...d.lines, e].slice(-KEPT) })),
-      on("need-models", (scope) => { setPanel(null); setAsked([scope]); }),
+      on("need-models", (scope) => setAsked([scope])), // par-dessus les réglages ouverts
       on("download", (d) => {
         setDownload(d);
         if (!d.active && !d.error) setAsked(null);
@@ -174,6 +174,9 @@ export default function App() {
           {micOn && phases.mic.text.startsWith("touche illisible") && (
             <p className="hint">La touche ne peut pas être lue ici : utilise le bouton ci-dessous{platform === "linux" && ", ou ajoute ton compte au groupe « input »"}.</p>
           )}
+          {micOn && !download?.active && !asked && missingSize(data.models, needed.mic) > 0 && (
+            <button onClick={() => setAsked(["mic"])}>Il manque {megabytes(missingSize(data.models, needed.mic))} : les anciens réglages continuent</button>
+          )}
           {download?.active && !asked && panel !== "modeles" && (
             <button onClick={() => setAsked([])}>Téléchargement : {megabytes(download.done)} sur {megabytes(download.total)}</button>
           )}
@@ -206,7 +209,8 @@ export default function App() {
       </aside>
 
       {!panel && !asked && <div className="toast"><FailureNote /></div>}
-      {panel === "voix" && <VoiceDialog s={s} set={set} onClose={() => setPanel(null)} voices={data.voices} models={data.models} />}
+      {panel === "voix" && <VoiceDialog s={s} set={set} onClose={() => setPanel(null)} voices={data.voices} models={data.models}
+        devices={devices} running={micOn} />}
       {panel === "ecoute" && <ListenDialog s={s} set={set} onClose={() => setPanel(null)} />}
       {panel === "modeles" && <ModelsDialog s={s} set={set} onClose={() => setPanel(null)} models={data.models}
         used={[...needed.mic, ...needed.listen]} download={download} fail={fail} />}

@@ -82,6 +82,10 @@ pub trait Backend: Send + Sync {
     /// « La touche est-elle enfoncée ? » ; None = illisible (droits), seul le
     /// bouton « maintenir pour parler » marche alors.
     fn key_poller(&self, key: &str) -> Result<Option<KeyPoller>>;
+    /// Ce compte a-t-il le droit de lire le clavier ?
+    fn keys_readable(&self) -> bool {
+        true
+    }
 }
 
 /// Niveau sonore partagé avec l'interface.

@@ -11,11 +11,11 @@ Réécriture complète en Rust de la version Python (`../ia_vocal`), décidée l
 | 3. Écoute | une application ou tout le PC, musique atténuée, une couleur par voix | fait sur Linux ; Windows écrit, jamais lancé |
 | 4. Interface | accueil, réglages, préréglages, sous-titres flottants, zone de notification | fait sur Linux ; Windows écrit, jamais lancé |
 | 5. Android | conversation face à face, puis sous-titres | à faire |
-| 6. Livraison | installateurs Windows et Linux, APK, licences | RPM et AppImage faits |
+| 6. Livraison | installateurs Windows et Linux, APK, licences | AppImage, RPM, deb et installateur Windows construits par la CI ; APK à faire |
 
 ## À faire
 
-- [ ] Publier les quatre modèles de traduction (`dist-models/`) dans une version `models-v1` du dépôt : sans eux, le premier téléchargement échoue (`TRANSLATION_BASE` dans `crates/core/src/registry.rs`).
+- [x] Publier les quatre modèles de traduction (`dist-models/`) dans la version `models-v1` du dépôt (`TRANSLATION_BASE` dans `crates/core/src/registry.rs`).
 - [ ] Construire et essayer sur un vrai Windows.
 - [ ] Essayer le push-to-talk au clavier sous Linux (groupe `input`).
 - [ ] Android : capture et lecture du son, écran « face à face ». Android interdit de capter le son des appels d'autres applications.

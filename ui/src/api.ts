@@ -105,6 +105,8 @@ export interface Devices {
   outputs: Device[];
   cable: { ready: boolean; mic: string };
   cable_at_login: boolean | null;
+  /** Faux : ce compte n'a pas le droit de lire le clavier (Linux). */
+  keys_readable: boolean;
 }
 export interface AudibleApp {
   exe: string;

@@ -211,7 +211,7 @@ impl Devices {
 pub const DENIED: &str = "Push-to-talk : lecture du clavier refusée. Ajoute ton compte au groupe input \
      (sudo usermod -aG input $USER) puis reconnecte-toi. En attendant, utilise le bouton « Maintenir pour parler ».";
 
-pub fn poller(key: &str) -> Result<Option<KeyPoller>> {
+fn devices(key: &str) -> Result<Devices> {
     let mut d = Devices {
         codes: codes(key, layout)?,
         open: HashMap::new(),
@@ -220,6 +220,15 @@ pub fn poller(key: &str) -> Result<Option<KeyPoller>> {
         next_scan: Instant::now(),
     };
     d.scan();
+    Ok(d)
+}
+
+pub fn readable() -> bool {
+    devices("f8").is_ok_and(|d| !d.open.is_empty() || !d.denied)
+}
+
+pub fn poller(key: &str) -> Result<Option<KeyPoller>> {
+    let d = devices(key)?;
     if d.open.is_empty() {
         if d.denied {
             log::warn!("{DENIED}");

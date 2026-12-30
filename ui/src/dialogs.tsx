@@ -14,9 +14,11 @@ const percent = (v: number) => `${Math.round(v * 100)} %`;
 const millis = (v: number) => `${v} ms`;
 export const megabytes = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1).replace(".", ",")} Go` : `${Math.max(1, Math.round(n / 1e6))} Mo`);
 
-export function VoiceDialog({ s, set, onClose, voices, models }: Props & Pick<Snapshot, "voices" | "models">) {
+export function VoiceDialog({ s, set, onClose, voices, models, devices, running }: Props & Pick<Snapshot, "voices" | "models"> & { devices: Devices | null; running: boolean }) {
   const list = voices[s.lang === "en" ? 0 : 1];
   const installed = (key: string) => models.find((m) => m.key === key)?.installed ?? true;
+  const current = list.find((v) => v.id === (s.lang === "en" ? s.voice_en : s.voice_ru));
+  const absent = current && toDownload(models, [current.model]);
   return (
     <Dialog title="Ma voix" onClose={onClose}>
       <Group title="Voix traduite">
@@ -24,7 +26,7 @@ export function VoiceDialog({ s, set, onClose, voices, models }: Props & Pick<Sn
           <Select value={s.lang} onChange={(lang) => set({ lang: lang as Settings["lang"] })}
             options={[{ value: "en", label: "de l'anglais" }, { value: "ru", label: "du russe" }]} />
         </Field>
-        <Field label="Voix">
+        <Field label="Voix" hint={absent && `${absent}. ${running ? "En attendant, la voix précédente continue." : "L'application le proposera au démarrage."}`}>
           <Select value={s.lang === "en" ? s.voice_en : s.voice_ru}
             onChange={(v) => set(s.lang === "en" ? { voice_en: v } : { voice_ru: v })}
             options={list.map((v) => ({ value: v.id, label: installed(v.model) ? v.label : `${v.label} · à télécharger` }))} />
@@ -42,7 +44,10 @@ export function VoiceDialog({ s, set, onClose, voices, models }: Props & Pick<Sn
           <button role="radio" aria-checked={s.ptt} onClick={() => set({ ptt: true })}>Touche maintenue</button>
         </div>
         {s.ptt ? (
-          <Field label="Touche"><KeyPicker value={s.ptt_key} onChange={(ptt_key) => set({ ptt_key })} /></Field>
+          <Field label="Touche" hint={devices?.keys_readable === false && (
+            <>Ton compte n'a pas le droit de lire le clavier : la touche ne marchera pas, seul le bouton « Maintenir pour parler » de
+              l'accueil marche. Pour l'activer, lance <code>sudo usermod -aG input $USER</code>, puis rouvre ta session.</>
+          )}><KeyPicker value={s.ptt_key} onChange={(ptt_key) => set({ ptt_key })} /></Field>
         ) : (
           <>
             <Field label="Seuil de déclenchement" hint="Plus haut : ignore mieux le bruit, mais peut rater une voix douce.">
@@ -96,7 +101,7 @@ export function ListenDialog({ s, set, onClose }: Props) {
   );
 }
 
-const missingSize = (models: ModelInfo[], keys: string[]) =>
+export const missingSize = (models: ModelInfo[], keys: string[]) =>
   models.filter((m) => keys.includes(m.key) && !m.installed).reduce((n, m) => n + m.size, 0);
 
 /** « 300 Mo à télécharger », ou rien si tout est là. */
@@ -154,8 +159,8 @@ export function ModelsDialog({ s, set, onClose, models, used, download, fail }: 
               { value: "canary", label: `Canary, léger${ready("canary")}` },
             ]} />
         </Field>
-        <Field label="Détection de parole">
-          <Select value={s.vad} disabled={s.ptt} onChange={(v) => set({ vad: v as Settings["vad"] })}
+        <Field label="Détection de parole" hint={s.ptt && "Servira quand tu repasseras de « Touche maintenue » à « Dès que je parle »."}>
+          <Select value={s.vad} onChange={(v) => set({ vad: v as Settings["vad"] })}
             options={[{ value: "silero", label: "Silero" }, { value: "ten", label: "TEN, plus réactif" }]} />
         </Field>
         <p className="hint">La voix et la langue se choisissent dans « Ma voix ».</p>
@@ -256,6 +261,11 @@ export function DownloadDialog({ scopes, needed, models, download, phases, prese
   const wanted = models.filter((m) => keys.includes(m.key) && !m.installed);
   const both: Scope[] = ["mic", "listen"];
   const active = download?.active;
+  // Un autre téléchargement peut déjà tourner : ce qui manque ici s'ajoute à sa file.
+  const covered = active && wanted.every((m) => m.key === download.key || download.queue.includes(m.key));
+  useEffect(() => {
+    if (covered && scopes.length === 1) api.download([], scopes).catch(fail); // démarrera à la fin
+  }, [covered, scopes, fail]);
   const start = () => {
     // Ce qui tournait ou qu'on a voulu lancer démarre une fois les modèles là.
     const then = scopes.length === 1 ? scopes : both.filter((c) => phases[c].kind === "running");
@@ -264,7 +274,7 @@ export function DownloadDialog({ scopes, needed, models, download, phases, prese
   return (
     <Dialog title="Modèles à télécharger" onClose={onClose}>
       <p>La reconnaissance, la traduction et la voix tournent sur ton appareil. Il faut les télécharger une fois ; ensuite, plus besoin d'Internet.</p>
-      {active ? (
+      {covered ? (
         <div className="progress-box">
           <p>{download.label}{download.unpacking ? " : installation…" : ""}</p>
           <progress max={download.total || 1} value={download.done} />

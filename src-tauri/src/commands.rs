@@ -97,6 +97,8 @@ pub struct Devices {
     outputs: Vec<Device>,
     cable: Cable,
     cable_at_login: Option<bool>,
+    /// La touche du push-to-talk peut être lue.
+    keys_readable: bool,
 }
 
 // « async » : hors du fil de l'interface, le système audio peut être lent.
@@ -108,6 +110,7 @@ pub fn devices(app: Shared) -> Reply<Devices> {
         outputs: app.audio.outputs().map_err(text)?,
         cable,
         cable_at_login: app.audio.cable_at_login(),
+        keys_readable: app.audio.keys_readable(),
     })
 }
 

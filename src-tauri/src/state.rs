@@ -425,7 +425,11 @@ impl App {
                 queue.waiting.push_back(m);
             }
         }
-        queue.then.extend(then);
+        for scope in then {
+            if !queue.then.contains(&scope) {
+                queue.then.push(scope);
+            }
+        }
         if first {
             let app = self.clone();
             let thread = std::thread::Builder::new().name("telechargement".into()).spawn(move || app.fetch_all());
