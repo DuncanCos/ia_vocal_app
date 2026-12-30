@@ -13,6 +13,7 @@ Télécharger : **[ia-vocal.dunkan.xyz](https://ia-vocal.dunkan.xyz)** (page dan
 | Windows 10/11 | `ia-vocal_x.y.z_x64-setup.exe` | Installe aussi [VB-CABLE](https://vb-audio.com/Cable/), le micro virtuel, puis redémarre. |
 | Fedora, openSUSE | `.rpm` | Le micro virtuel est créé tout seul (PipeWire ou PulseAudio). |
 | Autres Linux | `.AppImage` ou `.deb` | Pareil. |
+| Android 9 et après | `ia-vocal_x.y.z_arm64.apk` | Conversation face à face ; ne traduit ni les appels ni Discord. |
 
 Au premier lancement, l'application propose un préréglage et télécharge ses modèles. Pour traduire sa voix en anglais :
 

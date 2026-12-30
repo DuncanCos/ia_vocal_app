@@ -79,6 +79,10 @@ a:hover { text-decoration-thickness: 2px; }
 .mic h2 { color: var(--mic-text); }
 .listen h2 { color: var(--listen-text); }
 
+.phone { display: grid; grid-template-columns: minmax(0, 19rem) minmax(0, 1fr); gap: 2.5rem 4.5rem; align-items: center; padding-bottom: 6rem; }
+.phone img { display: block; width: 100%; height: auto; border-radius: 28px; border: 1px solid var(--line); }
+.phone div { display: grid; gap: 1rem; }
+
 /* la bande violette du bouton « Ma voix » */
 .get { background: var(--mic); color: #fff; padding-block: 4.5rem; }
 .get h2 { font-size: 2.35rem; margin-bottom: 1.5rem; }
@@ -110,7 +114,9 @@ footer a { margin-right: 1.25rem; }
 @media (max-width: 860px) {
   .hero { grid-template-columns: minmax(0, 1fr); padding-block: 1.5rem 4rem; }
   .hero h1 { font-size: clamp(1.8rem, 7.5vw, 2.35rem); }
-  .ways, .install { grid-template-columns: minmax(0, 1fr); }
+  .ways, .install, .phone { grid-template-columns: minmax(0, 1fr); }
+  .phone { padding-bottom: 4rem; }
+  .phone img { max-width: 17rem; margin-inline: auto; }
   .both { padding-bottom: 4rem; }
   .install { padding-block: 4rem; }
   .files li { grid-template-columns: minmax(0, 1fr); }

@@ -11,7 +11,7 @@ Réécriture complète en Rust de la version Python (`../ia_vocal`), décidée l
 | 3. Écoute | une application ou tout le PC, musique atténuée, une couleur par voix | fait sur Linux ; Windows écrit, jamais lancé |
 | 4. Interface | accueil, réglages, préréglages, sous-titres flottants, zone de notification | fait sur Linux ; Windows écrit, jamais lancé |
 | 5. Android | conversation face à face, puis sous-titres | face à face marche dans l'émulateur (Android 17) ; jamais lancé sur un vrai téléphone |
-| 6. Livraison | installateurs Windows et Linux, APK, licences | AppImage, RPM, deb et installateur Windows construits par la CI, version 0.1.0 publiée sur ia-vocal.dunkan.xyz ; APK à faire |
+| 6. Livraison | installateurs Windows et Linux, APK, licences | AppImage, RPM, deb et installateur Windows construits par la CI, version 0.1.1 publiée sur ia-vocal.dunkan.xyz ; APK construit et signé à la main |
 
 ## À faire
 
@@ -19,7 +19,7 @@ Réécriture complète en Rust de la version Python (`../ia_vocal`), décidée l
 - [ ] Construire et essayer sur un vrai Windows.
 - [ ] Essayer le push-to-talk au clavier sous Linux (groupe `input`).
 - [x] Android : capture et lecture du son, écran « face à face ». Android interdit de capter le son des appels d'autres applications.
-- [ ] Android : essayer sur un vrai téléphone (vitesse, mémoire, écho du haut-parleur).
+- [ ] Android : essayer sur un vrai téléphone (vitesse, mémoire, écho du haut-parleur). L'émulateur ne peut pas lancer la version ARM : ONNX Runtime y cherche des cœurs ARM et plante ; seule la version x86_64 y a été essayée.
 - [x] Parakeet et Kokoro, republiés sous le même nom les 25 et 26 décembre 2026 (la version 0.1.0 ne peut plus les télécharger), sont copiés dans la version `models-v2` du dépôt.
 - [ ] Copier aussi les autres modèles de sherpa-onnx (Nemotron, Canary, Inflect, voix russes, outils), qui peuvent changer de la même façon.
 - [ ] Plus tard : modèles maison du mémoire, Cohere Transcribe Nano.
