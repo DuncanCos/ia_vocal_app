@@ -32,7 +32,7 @@
           <a class="button" id="principal" href="#telecharger">Choisir mon téléchargement</a>
           <a href="#telecharger" id="autres" hidden>Autres systèmes</a>
         </p>
-        <p class="small">Gratuit et open source. Version 0.2.0, pour Windows, Linux et Android.</p>
+        <p class="small">Gratuit et open source. Version 0.3.0, pour Windows, Linux et Android.</p>
       </div>
       <canvas id="onde" aria-hidden="true"></canvas>
       <div class="talk" role="img" aria-label="Exemple de conversation : tes phrases françaises deviennent de l'anglais, les réponses en anglais et en russe deviennent des sous-titres français.">
@@ -70,14 +70,14 @@
       <div class="wrap">
         <h2>Télécharger</h2>
         <ul class="files">
-          <li><h3>Windows 10 et 11</h3><p>Installateur, 9 Mo</p><a class="button" id="windows" href="https://github.com/DuncanCos/ia_vocal_app/releases/download/v0.2.0/ia-vocal_0.2.0_x64-setup.exe">Télécharger le .exe</a></li>
-          <li><h3>Fedora, openSUSE</h3><p>Paquet RPM, 19 Mo</p><a class="button" href="https://github.com/DuncanCos/ia_vocal_app/releases/download/v0.2.0/ia-vocal-0.2.0.x86_64.rpm">Télécharger le .rpm</a></li>
-          <li><h3>Debian 12, Ubuntu 22.04 et après</h3><p>Paquet DEB, 19 Mo</p><a class="button" href="https://github.com/DuncanCos/ia_vocal_app/releases/download/v0.2.0/ia-vocal_0.2.0_amd64.deb">Télécharger le .deb</a></li>
-          <li><h3>Autres Linux</h3><p>AppImage, 97 Mo</p><a class="button" id="linux" href="https://github.com/DuncanCos/ia_vocal_app/releases/download/v0.2.0/ia-vocal_0.2.0_x86_64.AppImage">Télécharger l'AppImage</a></li>
-          <li><h3>Android 9 et après</h3><p>APK ARM 64 bits, 40 Mo</p><a class="button" id="android" href="https://github.com/DuncanCos/ia_vocal_app/releases/download/v0.2.0/ia-vocal_0.2.0_arm64.apk">Télécharger l'APK</a></li>
+          <li><h3>Windows 10 et 11</h3><p>Installateur, 9 Mo</p><a class="button" id="windows" href="https://github.com/DuncanCos/ia_vocal_app/releases/download/v0.3.0/ia-vocal_0.3.0_x64-setup.exe">Télécharger le .exe</a></li>
+          <li><h3>Fedora, openSUSE</h3><p>Paquet RPM, 19 Mo</p><a class="button" href="https://github.com/DuncanCos/ia_vocal_app/releases/download/v0.3.0/ia-vocal-0.3.0.x86_64.rpm">Télécharger le .rpm</a></li>
+          <li><h3>Debian 12, Ubuntu 22.04 et après</h3><p>Paquet DEB, 19 Mo</p><a class="button" href="https://github.com/DuncanCos/ia_vocal_app/releases/download/v0.3.0/ia-vocal_0.3.0_amd64.deb">Télécharger le .deb</a></li>
+          <li><h3>Autres Linux</h3><p>AppImage, 97 Mo</p><a class="button" id="linux" href="https://github.com/DuncanCos/ia_vocal_app/releases/download/v0.3.0/ia-vocal_0.3.0_x86_64.AppImage">Télécharger l'AppImage</a></li>
+          <li><h3>Android 9 et après</h3><p>APK ARM 64 bits, 40 Mo</p><a class="button" id="android" href="https://github.com/DuncanCos/ia_vocal_app/releases/download/v0.3.0/ia-vocal_0.3.0_arm64.apk">Télécharger l'APK</a></li>
         </ul>
         <p>Les versions Windows et Android n'ont pas encore été essayées sur de vrais appareils. Si quelque chose coince, <a class="whole" href="https://github.com/DuncanCos/ia_vocal_app/issues">signale-le ici</a>.</p>
-        <p>Pour vérifier un fichier, compare son empreinte avec <a href="https://github.com/DuncanCos/ia_vocal_app/releases/download/v0.2.0/SHA256SUMS">SHA256SUMS</a>.</p>
+        <p>Pour vérifier un fichier, compare son empreinte avec <a href="https://github.com/DuncanCos/ia_vocal_app/releases/download/v0.3.0/SHA256SUMS">SHA256SUMS</a>.</p>
       </div>
     </section>
 
@@ -95,12 +95,12 @@
         <ol>
           <li>Installe le fichier depuis le dossier où il est téléchargé :
             <pre><code># Fedora
-sudo dnf install ./ia-vocal-0.2.0.x86_64.rpm
+sudo dnf install ./ia-vocal-0.3.0.x86_64.rpm
 # Debian, Ubuntu
-sudo apt install ./ia-vocal_0.2.0_amd64.deb</code></pre>
+sudo apt install ./ia-vocal_0.3.0_amd64.deb</code></pre>
             Pour l'AppImage, rends-la exécutable, puis lance-la :
-            <pre><code>chmod +x ia-vocal_0.2.0_x86_64.AppImage
-./ia-vocal_0.2.0_x86_64.AppImage</code></pre></li>
+            <pre><code>chmod +x ia-vocal_0.3.0_x86_64.AppImage
+./ia-vocal_0.3.0_x86_64.AppImage</code></pre></li>
           <li>Dans Discord, choisis « IA Vocal (micro virtuel) ». Il se crée tout seul au lancement.</li>
         </ol>
       </div>
@@ -108,7 +108,7 @@ sudo apt install ./ia-vocal_0.2.0_amd64.deb</code></pre>
         <h2>Installer sous Android</h2>
         <ol>
           <li>Ouvre l'APK téléchargé. Android demande d'autoriser ton navigateur à installer des applications : accepte, puis reviens en arrière.</li>
-          <li>Au premier lancement, télécharge les modèles en Wi-Fi : 732 Mo pour l'anglais.</li>
+          <li>Au premier lancement, télécharge les voix et les traductions en Wi-Fi : 732 Mo pour l'anglais. Tu peux quitter l'application pendant ce temps.</li>
           <li>Touche « Parler français » et autorise le micro.</li>
         </ol>
       </div>
@@ -116,9 +116,9 @@ sudo apt install ./ia-vocal_0.2.0_amd64.deb</code></pre>
 
     <section class="ice"><div class="wrap first">
       <h2>Au premier lancement</h2>
-      <p>L'application te propose un préréglage et télécharge ses modèles, une seule fois. Ensuite, plus besoin d'Internet.</p>
+      <p>L'application te propose une qualité, puis télécharge ses voix et ses traductions, une seule fois. Ensuite, plus besoin d'Internet.</p>
       <table>
-        <thead><tr><th scope="col">Préréglage</th><th scope="col">À télécharger</th><th scope="col">Mémoire</th><th scope="col">Attente avant la voix</th></tr></thead>
+        <thead><tr><th scope="col">Qualité</th><th scope="col">À télécharger</th><th scope="col">Mémoire</th><th scope="col">Attente avant la voix</th></tr></thead>
         <tbody>
           <tr><th scope="row">Équilibré</th><td>940 Mo</td><td>1,45 Go</td><td>0,52 s</td></tr>
           <tr><th scope="row">Réactif</th><td>1,1 Go</td><td>1,9 Go</td><td>0,25 s</td></tr>
