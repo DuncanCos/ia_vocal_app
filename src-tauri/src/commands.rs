@@ -78,17 +78,34 @@ pub fn talk(app: Shared, on: bool) {
     app.engine.talk.store(on, Ordering::Relaxed);
 }
 
-/// Niveaux sonores, lus par l'interface seulement quand elle est visible :
-/// (micro, quelqu'un parle, écoute, quelqu'un parle).
+/// Ce que fait une chaîne à cet instant.
+#[derive(Serialize)]
+pub struct Activity {
+    level: f32,
+    /// Quelqu'un parle.
+    speaking: bool,
+    /// Une phrase est en cours de traduction.
+    working: bool,
+    /// La traduction est en train d'être dite.
+    saying: bool,
+}
+
+/// Activité de ma voix et de l'écoute, lue seulement quand l'interface est visible.
 #[tauri::command]
-pub fn levels(app: Shared) -> (f32, bool, f32, bool) {
-    let (mic, listen) = (&app.engine.mic_meter, &app.engine.listen_meter);
-    (
-        mic.level.get(),
-        mic.speaking.load(Ordering::Relaxed),
-        listen.level.get(),
-        listen.speaking.load(Ordering::Relaxed),
-    )
+pub fn levels(app: Shared) -> [Activity; 2] {
+    [&app.engine.mic_meter, &app.engine.listen_meter].map(|m| Activity {
+        level: m.level.get(),
+        speaking: m.speaking.load(Ordering::Relaxed),
+        working: m.working.load(Ordering::Relaxed) > 0,
+        saying: m.saying.load(Ordering::Relaxed),
+    })
+}
+
+/// Fait entendre une voix. Rend la main à la fin.
+#[tauri::command(async)]
+pub fn preview_voice(app: Shared, voice: String) -> Reply<()> {
+    let s = app.settings();
+    app.engine.preview(s.lang, &voice, s.speed).map_err(text)
 }
 
 #[derive(Serialize)]
@@ -159,6 +176,16 @@ pub fn cancel_download(app: Shared) {
 #[tauri::command(async)]
 pub fn remove_model(app: Shared, key: String) -> Reply<()> {
     app.remove_model(&key).map_err(text)
+}
+
+/// Réglages d'Android pour cette application, où l'on rend l'accès au micro.
+#[tauri::command]
+pub fn open_app_settings(app: Shared) -> Reply<()> {
+    #[cfg(target_os = "android")]
+    crate::android::open_settings(&app.ui.handle);
+    #[cfg(not(target_os = "android"))]
+    let _ = app;
+    Ok(())
 }
 
 /// Pages que l'interface a le droit d'ouvrir dans le navigateur.

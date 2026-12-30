@@ -1,6 +1,7 @@
 // Lien avec le programme, commun au PC et au téléphone : état, événements, erreurs.
-import { useCallback, useEffect, useState } from "react";
-import { api, on, type Download, type Entry, type Scope, type Settings, type Snapshot } from "./api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { api, on, type Activity, type Download, type Entry, type Scope, type Settings, type Snapshot } from "./api";
+import type { Voices } from "./Wave";
 
 const KEPT = 300;
 
@@ -39,4 +40,26 @@ export function useProgram() {
   }, [fail]);
 
   return { data, setData, asked, setAsked, download, error, clear: () => setError(null), fail, set };
+}
+
+const IDLE: Activity = { level: 0, speaking: false, working: false, saying: false };
+const same = (a: Activity, b: Activity) => a.speaking === b.speaking && a.working === b.working && a.saying === b.saying;
+
+/** Activité de chaque côté tant que `on` : l'état en clair, et les niveaux pour l'onde. */
+export function useActivity(on: boolean) {
+  const levels = useRef<Voices>({ micLevel: 0, listenLevel: 0 });
+  const [now, setNow] = useState<[Activity, Activity]>([IDLE, IDLE]);
+  useEffect(() => {
+    levels.current = { micLevel: 0, listenLevel: 0 };
+    setNow([IDLE, IDLE]);
+    if (!on) return;
+    const timer = setInterval(async () => {
+      if (document.hidden) return;
+      const next = await api.levels();
+      levels.current = { micLevel: next[0].level, listenLevel: next[1].level };
+      setNow((old) => (same(old[0], next[0]) && same(old[1], next[1]) ? old : next));
+    }, 50);
+    return () => clearInterval(timer);
+  }, [on]);
+  return { levels, mic: now[0], listen: now[1] };
 }

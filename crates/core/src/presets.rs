@@ -36,25 +36,25 @@ pub fn builtin() -> Vec<Preset> {
     };
     let mut fast = make(
         "Réactif",
-        "Latence minimale : transcription pendant la parole, phrases closes plus tôt, voix anglaise Inflect. Un peu moins précis.",
+        "La traduction arrive deux fois plus vite, avec un peu plus d'erreurs.",
         "nemotron", "ten", false, 0.5, 150, 300,
     );
     fast.values.insert("voice_en".into(), json!("inflect"));
     let mut light = make(
         "Léger",
-        "Moitié moins de mémoire et trois fois moins à télécharger pour traduire sa voix. Un peu moins précis.",
+        "Pour un PC modeste : moitié moins de mémoire, trois fois moins à télécharger, un peu plus d'erreurs.",
         "canary", "silero", false, 0.5, 300, 500,
     );
     light.values.insert("voice_en".into(), json!("inflect"));
     vec![
-        make("Équilibré", "Réglages par défaut.", "parakeet", "silero", false, 0.5, 300, 500),
+        make("Équilibré", "Le meilleur choix pour commencer.", "parakeet", "silero", false, 0.5, 300, 500),
         fast,
         light,
-        make("Précis", "Attend la fin des phrases avant de traduire : plus juste, plus lent.",
+        make("Précis", "Attend que tu aies vraiment fini ta phrase : plus juste, plus lent.",
             "parakeet", "silero", false, 0.5, 500, 700),
-        make("Environnement bruyant", "Le micro se déclenche moins facilement sur le bruit.",
+        make("Environnement bruyant", "Le micro se déclenche moins facilement quand il y a du bruit autour.",
             "parakeet", "silero", false, 0.7, 400, 500),
-        make("Push-to-talk", "Ne traduit que pendant l'appui sur la touche.",
+        make("Touche pour parler", "Ne traduit que pendant que tu maintiens une touche.",
             "parakeet", "silero", true, 0.5, 300, 500),
     ]
 }

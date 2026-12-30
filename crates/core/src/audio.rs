@@ -68,6 +68,8 @@ pub trait Backend: Send + Sync {
     fn open_mic(&self, device: &str, out: Framer) -> Result<Box<dyn Source>>;
     /// Sortie vide = câble virtuel (créé si besoin), sinon sortie par défaut.
     fn open_output(&self, device: &str, sample_rate: u32, monitor: bool) -> Result<Arc<dyn Sink>>;
+    /// Haut-parleur ou casque par défaut, pour l'aperçu des voix.
+    fn open_speaker(&self, sample_rate: u32) -> Result<Arc<dyn Sink>>;
     /// Prépare le micro virtuel si c'est possible, et dit s'il est là.
     fn cable(&self) -> Cable;
     /// Micro virtuel recréé à chaque ouverture de session ? None = sans objet.

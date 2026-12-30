@@ -128,6 +128,17 @@ fn voice_and_listening() {
     println!("{got:#?}");
     assert!(!got.is_empty() && got[0].latency_ms < 1500.0);
 
+    // Une fois tout dit, plus rien n'est « en cours » : l'interface l'afficherait à tort.
+    use std::sync::atomic::Ordering::Relaxed;
+    let busy = || [&engine.mic_meter, &engine.listen_meter].iter().any(|m| m.working.load(Relaxed) > 0 || m.saying.load(Relaxed));
+    assert!(busy(), "la première phrase vient de commencer à être dite");
+    let t0 = Instant::now();
+    while busy() && t0.elapsed() < Duration::from_secs(12) {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    println!("retour au calme : {:.1} s", t0.elapsed().as_secs_f32());
+    assert!(!busy());
+
     let t0 = Instant::now();
     engine.stop(Scope::Mic);
     engine.stop(Scope::Listen);
@@ -135,4 +146,23 @@ fn voice_and_listening() {
     assert!(t0.elapsed() < Duration::from_millis(1500));
     assert!(engine.mic_meter.level.get() == 0.0);
     drop(heard);
+}
+
+/// L'aperçu d'une voix s'entend dans la sortie par défaut, ici remplacée par une
+/// sortie virtuelle, et jamais dans le micro virtuel.
+#[test]
+#[ignore = "demande un serveur son et les modèles"]
+fn a_voice_can_be_previewed() {
+    let models = PathBuf::from(std::env::var("IAV_MODELS").expect("IAV_MODELS manquant"));
+    let _cleanup = Cleanup(modules(&mut Conn::open("iav test").unwrap(), &["iav_t_apercu"]));
+    std::env::set_var("PULSE_SINK", "iav_t_apercu");
+    let engine = Engine::new(&models, Arc::new(Linux::default()), Arc::new(|_| {}));
+    let (tx, rx) = crossbeam_channel::unbounded();
+    let _heard = Linux::default().open_mic("iav_t_apercu.monitor", Framer::new(tx, Level::default())).unwrap();
+    engine.preview(ia_vocal_core::settings::Lang::En, "inflect", 1.0).unwrap();
+    std::env::remove_var("PULSE_SINK");
+    std::thread::sleep(Duration::from_millis(400));
+    let loud = rx.try_iter().filter(|f| f.iter().any(|x| x.abs() > 0.05)).count() as f32 * 0.032;
+    println!("aperçu entendu : {loud:.1} s");
+    assert!(loud > 1.5);
 }

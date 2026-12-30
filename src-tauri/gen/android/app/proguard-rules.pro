@@ -19,3 +19,11 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Appelées par leur nom depuis Rust (src-tauri/src/android.rs).
+-keepclassmembers class io.github.duncancos.iavocal.MainActivity {
+    public void keepAwake(int);
+    public void openAppSettings();
+    public void downloading(int);
+    public void downloadEnded(int);
+}

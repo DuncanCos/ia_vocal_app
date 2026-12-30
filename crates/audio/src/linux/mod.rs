@@ -230,6 +230,11 @@ impl Backend for Linux {
         Ok(Arc::new(Player { rate: sample_rate, streams: Mutex::new((main, back)), stop: AtomicBool::new(false) }))
     }
 
+    fn open_speaker(&self, sample_rate: u32) -> Result<Arc<dyn Sink>> {
+        let main = open_playback(None, "Aperçu de la voix", sample_rate)?;
+        Ok(Arc::new(Player { rate: sample_rate, streams: Mutex::new((main, None)), stop: AtomicBool::new(false) }))
+    }
+
     fn cable(&self) -> Cable {
         let ready = self.ensure_cable().map_err(|e| log::warn!("micro virtuel : {e:#}")).is_ok();
         Cable { ready, mic: MIC_LABEL.into() }

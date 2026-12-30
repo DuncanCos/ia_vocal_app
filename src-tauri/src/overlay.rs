@@ -12,7 +12,12 @@ use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, Monitor, WebviewUr
 use crate::state::App;
 
 const LABEL: &str = "overlay";
+/// Deux sous-titres, à la taille normale.
 const HEIGHT: f64 = 280.0;
+
+fn height(s: &Settings) -> f64 {
+    HEIGHT * s.overlay_size as f64 / 100.0
+}
 
 /// Ouvre, place ou ferme les sous-titres selon les réglages et l'écoute.
 pub fn sync(app: &App) {
@@ -71,14 +76,16 @@ fn place(window: &WebviewWindow, s: &Settings) {
     let scale = monitor.scale_factor();
     let screen: LogicalSize<f64> = monitor.size().to_logical(scale);
     let origin: LogicalPosition<f64> = monitor.position().to_logical(scale);
-    let width = (screen.width * 0.6).clamp(320.0, 1000.0).min(screen.width);
+    let widest = 1000.0 * (s.overlay_size as f64 / 100.0).max(1.0);
+    let width = (screen.width * 0.6).clamp(320.0, widest).min(screen.width);
+    let height = height(s);
     let margin = screen.height * s.overlay_margin as f64 / 100.0;
     #[cfg(target_os = "linux")]
-    if layer::place(s.overlay_top, margin as i32, width as i32) {
+    if layer::place(s.overlay_top, margin as i32, (width as i32, height as i32)) {
         return;
     }
-    let _ = window.set_size(LogicalSize::new(width, HEIGHT));
-    let y = if s.overlay_top { margin } else { screen.height - HEIGHT - margin };
+    let _ = window.set_size(LogicalSize::new(width, height));
+    let y = if s.overlay_top { margin } else { screen.height - height - margin };
     let x = (screen.width - width) / 2.0;
     let _ = window.set_position(LogicalPosition::new(origin.x + x, origin.y + y.max(0.0)));
 }
@@ -176,10 +183,10 @@ pub mod layer {
     }
 
     /// Faux si la fenêtre se place par ses coordonnées.
-    pub fn place(top: bool, margin: i32, width: i32) -> bool {
+    pub fn place(top: bool, margin: i32, (width, height): (i32, i32)) -> bool {
         SURFACE.with_borrow(|surface| {
             let (Some(api), Some(surface)) = (api(), surface) else { return false };
-            surface.set_size_request(width, super::HEIGHT as i32);
+            surface.set_size_request(width, height);
             // SAFETY : fenêtre GTK valide, dans le fil de GTK.
             unsafe {
                 for (edge, on) in [(TOP, top), (BOTTOM, !top)] {

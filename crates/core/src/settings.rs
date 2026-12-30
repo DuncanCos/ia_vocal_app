@@ -73,6 +73,8 @@ pub struct Settings {
     pub overlay_top: bool,
     /// Distance au bord, en % de la hauteur de l'écran.
     pub overlay_margin: u32,
+    /// Taille des sous-titres flottants, en %.
+    pub overlay_size: u32,
     pub voices: bool,
     pub denoise: bool,
 }
@@ -103,6 +105,7 @@ impl Default for Settings {
             overlay: true,
             overlay_top: false,
             overlay_margin: 8,
+            overlay_size: 100,
             voices: !PHONE,
             denoise: !PHONE,
         }
@@ -135,6 +138,7 @@ impl Settings {
         self.silence_ms = self.silence_ms.clamp(50, 2000);
         self.listen_silence_ms = self.listen_silence_ms.clamp(100, 2000);
         self.overlay_margin = self.overlay_margin.min(80);
+        self.overlay_size = self.overlay_size.clamp(60, 200);
         self
     }
 

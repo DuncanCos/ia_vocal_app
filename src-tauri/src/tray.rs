@@ -89,7 +89,7 @@ fn menu(h: &AppHandle) -> tauri::Result<Menu<Wry>> {
     });
     let langs = [("anglais", Lang::En), ("russe", Lang::Ru)];
     let voice_key = if s.lang == Lang::En { "voice_en" } else { "voice_ru" };
-    let stt = [("Parakeet", SttBackend::Parakeet), ("Nemotron", SttBackend::Nemotron), ("Canary", SttBackend::Canary)];
+    let stt = [("Précise", SttBackend::Parakeet), ("Rapide", SttBackend::Nemotron), ("Légère", SttBackend::Canary)];
     let heard = [("auto", HeardLang::Auto), ("anglais", HeardLang::En), ("russe", HeardLang::Ru), ("français", HeardLang::Fr)];
 
     let mut apps = vec![("tout le PC".to_string(), "app:0:".to_string(), s.listen_target.is_empty())];
@@ -115,7 +115,7 @@ fn menu(h: &AppHandle) -> tauri::Result<Menu<Wry>> {
             voices(s.lang).into_iter().map(|v| (v.label, set(voice_key, v.id), s.voice() == v.id)).collect(),
         )?),
         Box::new(choices(h, "Reconnaissance", stt.map(|(l, v)| (l.into(), set("stt", v), s.stt == v)).into())?),
-        Box::new(check(set("ptt", !s.ptt), "Push-to-talk", s.ptt)?),
+        Box::new(check(set("ptt", !s.ptt), "Touche pour parler", s.ptt)?),
         Box::new(line()?),
         Box::new(check("toggle:listen".into(), "Écouter (sous-titres)", phases.listen.kind == Kind::Running)?),
         Box::new(choices(h, "Application écoutée", apps)?),

@@ -1,36 +1,30 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { api, type AudibleApp, type Devices, type Phase, type Scope, type Settings } from "./api";
+import { useCallback, useEffect, useState } from "react";
+import { api, type Activity, type AudibleApp, type Devices, type Phase, type Scope, type Settings } from "./api";
 import { Failure, FailureNote, Select } from "./controls";
-import { DownloadDialog, ListenDialog, ModelsDialog, SettingsDialog, VoiceDialog, megabytes, missingSize } from "./dialogs";
+import { DownloadDialog, megabytes, missingSize } from "./dialogs";
 import { Icon, type IconName } from "./icons";
 import { keyLabel } from "./keys";
 import { Said } from "./lines";
-import { useProgram } from "./program";
-import Wave, { type Voices } from "./Wave";
+import { useActivity, useProgram } from "./program";
+import { SettingsDialog, type Tab } from "./settings";
+import Wave from "./Wave";
 
-type Panel = "voix" | "ecoute" | "modeles" | "reglages";
-const NAV: [Panel, string][] = [["voix", "Ma voix"], ["ecoute", "Écoute"], ["modeles", "Modèles"], ["reglages", "Réglages"]];
 
 const average = (v: number[]) => Math.round(v.reduce((a, b) => a + b, 0) / v.length);
 
-function status(phase: Phase, speaking: boolean, s: Settings): string {
-  switch (phase.kind) {
-    case "busy": return phase.text;
-    case "error": return phase.text;
-    case "running":
-      if (speaking) return "Je t'écoute…";
-      return s.ptt ? `Maintiens ${keyLabel(s.ptt_key)} pour parler` : "Parle en français";
-    default: return "Prêt";
-  }
+function status(phase: Phase, now: Activity, s: Settings): string {
+  if (phase.kind !== "running") return phase.text || "Prêt";
+  if (now.speaking) return "Je t'écoute…";
+  if (now.saying) return s.lang === "en" ? "On t'entend en anglais" : "On t'entend en russe";
+  if (now.working) return "Je traduis…";
+  return s.ptt ? `Maintiens ${keyLabel(s.ptt_key)} pour parler` : "Parle en français";
 }
 
 export default function App() {
   const { data, setData, asked, setAsked, download, error, clear, fail, set } = useProgram();
   const [devices, setDevices] = useState<Devices | null>(null);
   const [apps, setApps] = useState<AudibleApp[]>([]);
-  const [panel, setPanel] = useState<Panel | null>(new URLSearchParams(location.search).get("dialogue") as Panel | null);
-  const [speaking, setSpeaking] = useState({ mic: false, listen: false });
-  const levels = useRef<Voices>({ micLevel: 0, listenLevel: 0 });
+  const [tab, setTab] = useState<Tab | null>(new URLSearchParams(location.search).get("reglages") as Tab | null);
 
   const loadDevices = useCallback(() => void api.devices().then(setDevices, fail), [fail]);
   const loadApps = useCallback(() => void api.apps().then(setApps, fail), [fail]);
@@ -47,24 +41,14 @@ export default function App() {
   const micOn = data?.phases.mic.kind === "running";
   const listenOn = data?.phases.listen.kind === "running";
   useEffect(loadApps, [listenOn, loadApps]);
-  useEffect(() => {
-    levels.current = { micLevel: 0, listenLevel: 0 };
-    if (!micOn && !listenOn) return setSpeaking({ mic: false, listen: false });
-    const timer = setInterval(async () => {
-      if (document.hidden) return;
-      const [micLevel, mic, listenLevel, listen] = await api.levels();
-      levels.current = { micLevel, listenLevel };
-      setSpeaking((s) => (s.mic === mic && s.listen === listen ? s : { mic, listen }));
-    }, 50);
-    return () => clearInterval(timer);
-  }, [micOn, listenOn]);
+  const { levels, mic: mine, listen: theirs } = useActivity(micOn || listenOn);
 
   if (!data) return error ? <p className="error page me">{error}</p> : null;
   const { view: { settings: s, preset, preset_models: presetModels }, phases, lines, platform } = data;
   const needed = { mic: data.view.needed_mic, listen: data.view.needed_listen };
   const delay = (scope: Scope) => {
     const last = lines.filter((l) => l.scope === scope).slice(-20).map((l) => l.line.latency_ms);
-    return last.length > 0 ? `${average(last)} ms` : "";
+    return last.length > 0 ? `traduit en ${(average(last) / 1000).toFixed(1).replace(".", ",")} s` : "";
   };
   const cable = devices?.cable;
 
@@ -98,7 +82,7 @@ export default function App() {
     <div className="home">
       <header className="top">
         <span className="brand"><Logo />IA Vocal</span>
-        <nav>{NAV.map(([id, label]) => <button key={id} onClick={() => setPanel(id)}>{label}</button>)}</nav>
+        <button className="open" onClick={() => setTab("voix")}><Icon name="sliders" size={20} />Réglages</button>
       </header>
 
       <main className="half me">
@@ -110,9 +94,9 @@ export default function App() {
               options={device(devices?.inputs, s.input_device, "Micro par défaut")} />
           </label>
           <label>
-            <span>On m'entend dans</span>
-            <Select value={s.output_device} onChange={(output_device) => set({ output_device })}
-              options={device(devices?.outputs, s.output_device, "Discord et les jeux")} />
+            <span>On m'entend en</span>
+            <Select value={s.lang} onChange={(lang) => set({ lang: lang as Settings["lang"] })}
+              options={[{ value: "en", label: "Anglais" }, { value: "ru", label: "Russe" }]} />
           </label>
         </div>
         {cable?.ready && !s.output_device && <p className="hint">Dans Discord, choisis le micro « {cable.mic} ».</p>}
@@ -129,7 +113,7 @@ export default function App() {
         {micOn && !download?.active && !asked && missing > 0 && (
           <button className="extra" onClick={() => setAsked(["mic"])}>Il manque {megabytes(missing)} : les anciens réglages continuent</button>
         )}
-        {download?.active && !asked && panel !== "modeles" && (
+        {download?.active && !asked && tab !== "stockage" && (
           <button className="extra" onClick={() => setAsked([])}>Téléchargement : {megabytes(download.done)} sur {megabytes(download.total)}</button>
         )}
         {s.ptt && micOn && (
@@ -140,8 +124,8 @@ export default function App() {
         <div className="act">
           {go("mic", "mic", "Traduire")}
           <div>
-            <p className={`state ${phases.mic.kind}`} role="status">{status(phases.mic, speaking.mic, s)}</p>
-            <p className="hint">{[`Vers ${s.lang === "en" ? "l'anglais" : "le russe"}`, preset ?? "réglages personnalisés", delay("mic")].filter(Boolean).join(", ")}</p>
+            <p className={`state ${phases.mic.kind}`} role="status">{status(phases.mic, mine, s)}</p>
+            <p className="hint">{[preset ?? "Mes réglages", delay("mic")].filter(Boolean).join(", ")}</p>
             {micOn && phases.mic.text.startsWith("touche illisible") && (
               <p className="hint">La touche ne peut pas être lue ici : utilise le bouton « Maintenir pour parler »{platform === "linux" && ", ou ajoute ton compte au groupe « input »"}.</p>
             )}
@@ -179,23 +163,17 @@ export default function App() {
           {go("listen", "headphones", "Écouter")}
           <div>
             <p className={`state ${phases.listen.kind}`} role="status">
-              {phases.listen.kind === "running" ? (speaking.listen ? "Quelqu'un parle…" : "J'écoute") : phases.listen.text || "Prêt"}
+              {phases.listen.kind === "running" ? (theirs.speaking ? "Quelqu'un parle…" : theirs.working ? "Je traduis…" : "J'écoute") : phases.listen.text || "Prêt"}
             </p>
-            <p className="hint">{["Vers le français", delay("listen")].filter(Boolean).join(", ")}</p>
+            <p className="hint">{delay("listen").replace("t", "T") || "Sous-titres en français"}</p>
           </div>
         </div>
       </aside>
 
-      {!panel && !asked && <div className="toast"><FailureNote /></div>}
-      {panel === "voix" && <VoiceDialog s={s} set={set} onClose={() => setPanel(null)} voices={data.voices} models={data.models}
-        devices={devices} running={micOn} />}
-      {panel === "ecoute" && <ListenDialog s={s} set={set} onClose={() => setPanel(null)} />}
-      {panel === "modeles" && <ModelsDialog s={s} set={set} onClose={() => setPanel(null)} models={data.models}
-        used={[...needed.mic, ...needed.listen]} download={download} fail={fail} />}
-      {panel === "reglages" && (
-        <SettingsDialog s={s} set={set} onClose={() => setPanel(null)} presets={data.presets} preset={preset}
-          models={data.models} presetModels={presetModels} setPresets={(presets) => setData((d) => d && { ...d, presets })} devices={devices} reloadDevices={loadDevices}
-          platform={platform} version={data.version} fail={fail} />
+      {!tab && !asked && <div className="toast"><FailureNote /></div>}
+      {tab && (
+        <SettingsDialog tab={tab} setTab={setTab} onClose={() => setTab(null)} data={data} s={s} set={set} devices={devices}
+          reloadDevices={loadDevices} download={download} running={micOn} fail={fail} />
       )}
       {asked && (
         <DownloadDialog key={asked.join()} scopes={asked} needed={needed} models={data.models} download={download}

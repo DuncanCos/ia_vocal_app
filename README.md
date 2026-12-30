@@ -25,7 +25,7 @@ Au premier lancement, l'application propose un préréglage et télécharge ses 
 
 (23 phrases de synthèse, Ryzen 5 7640U ; mémoire du moteur seul, la fenêtre ajoute environ 0,1 Go.) L'écoute ajoute Parakeet et ses traductions, 740 Mo au plus. « Modèles » montre tout ce qui existe : on télécharge ou supprime ce qu'on veut. Dans Discord, choisis ensuite le micro « IA Vocal (micro virtuel) », ou « CABLE Output » sous Windows.
 
-Push-to-talk sous Linux : lire une touche en arrière-plan demande d'être dans le groupe `input` (`sudo usermod -aG input $USER`, puis rouvrir la session).
+Touche pour parler, sous Linux : lire une touche en arrière-plan demande d'être dans le groupe `input` (`sudo usermod -aG input $USER`, puis rouvrir la session).
 
 ## Construire
 
@@ -62,4 +62,4 @@ cargo run --release -p ia-vocal-cli -- offline phrase.wav --output sortie.wav
 
 ## Licence
 
-GPL-3.0-or-later. Les voix russes et Inflect passent par espeak-ng, lui-même sous GPL. Les modèles ont chacun leur licence, visible dans « Modèles » : la voix Ruslan est réservée à un usage non commercial, et celle de la voix Irina n'est pas connue.
+GPL-3.0-or-later. Les voix russes et Inflect passent par espeak-ng, lui-même sous GPL. Les modèles ont chacun leur licence, visible dans Réglages, « Stockage » : la voix Ruslan est réservée à un usage non commercial, et celle de la voix Irina n'est pas connue.

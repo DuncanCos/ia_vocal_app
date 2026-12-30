@@ -1,24 +1,32 @@
 // Briques des fenêtres de réglages. Tout s'applique immédiatement.
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { onBackButtonPress } from "@tauri-apps/api/app";
+import { isTauri } from "@tauri-apps/api/core";
 import { Icon } from "./icons";
 import { fromKeyboard, fromMouse, keyLabel } from "./keys";
 
 /** Dernière erreur. Une fenêtre ouverte l'affiche elle-même : elle cache le reste. */
-export const Failure = createContext<{ text: string | null; clear: () => void }>({ text: null, clear: () => {} });
+interface Problem {
+  text: string | null;
+  clear: () => void;
+  /** De quoi s'en sortir, quand un bouton suffit. */
+  action?: { label: string; run: () => void };
+}
+export const Failure = createContext<Problem>({ text: null, clear: () => {} });
 
 export function FailureNote() {
-  const { text, clear } = useContext(Failure);
+  const { text, clear, action } = useContext(Failure);
   if (!text) return null;
   return (
     <div className="failure" role="alert">
-      <span>{text}</span>
+      <span>{text}{action && <button className="fix" onClick={action.run}>{action.label}</button>}</span>
       <button className="ghost" onClick={clear} aria-label="Masquer l'erreur"><Icon name="close" size={18} /></button>
     </div>
   );
 }
 
-/** `tone` : l'encre de la fenêtre, la mienne ou celle des autres. */
-export function Dialog({ title, onClose, children, tone = "them" }: { title: string; onClose: () => void; children: ReactNode; tone?: "me" | "them" }) {
+/** `tabs` : rubriques, sur le côté ou en haut selon la largeur. */
+export function Dialog({ title, onClose, children, tabs }: { title: string; onClose: () => void; children: ReactNode; tabs?: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   useEffect(() => {
@@ -26,8 +34,16 @@ export function Dialog({ title, onClose, children, tone = "them" }: { title: str
     if (!d.open) d.showModal();
     return () => d.close();
   }, []);
+  // Android : « Retour » ferme la fenêtre ; sans cela, il quitte l'application.
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    if (!isTauri() || !/Android/.test(navigator.userAgent)) return;
+    const back = onBackButtonPress(() => close.current());
+    return () => void back.then((b) => b.unregister());
+  }, []);
   return (
-    <dialog ref={ref} className={tone} aria-labelledby={id} onCancel={(e) => { e.preventDefault(); onClose(); }}
+    <dialog ref={ref} className={tabs ? "them wide" : "them"} aria-labelledby={id} onCancel={(e) => { e.preventDefault(); onClose(); }}
       onClick={(e) => e.target === ref.current && onClose()}>
       <div className="dialog">
         <header>
@@ -35,7 +51,8 @@ export function Dialog({ title, onClose, children, tone = "them" }: { title: str
           <button className="ghost" onClick={onClose} aria-label="Fermer"><Icon name="close" /></button>
         </header>
         <FailureNote />
-        <div className="dialog-body">{children}</div>
+        {tabs}
+        <div className="dialog-body" tabIndex={-1}>{children}</div>
       </div>
     </dialog>
   );

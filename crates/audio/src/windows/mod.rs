@@ -354,6 +354,10 @@ impl Backend for Windows {
         Ok(Arc::new(Player::open(target, sample_rate, monitor)?))
     }
 
+    fn open_speaker(&self, sample_rate: u32) -> Result<Arc<dyn Sink>> {
+        Ok(Arc::new(Player::open(None, sample_rate, false)?))
+    }
+
     fn cable(&self) -> Cable {
         let found = with_com(find_cable).unwrap_or_default().is_some();
         Cable { ready: found, mic: "CABLE Output (VB-Audio Virtual Cable)".into() }

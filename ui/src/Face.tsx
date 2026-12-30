@@ -2,18 +2,20 @@
 // la personne en face est en haut, retournée vers elle et dans sa langue.
 import { useEffect, useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
-import { api, type Entry, type Lang, type Phase, type Scope, type Settings } from "./api";
+import { api, type Activity, type Entry, type Lang, type Phase, type Scope, type Settings } from "./api";
 import { Failure, FailureNote, Select } from "./controls";
-import { DownloadDialog, ModelsDialog, VoiceDialog, megabytes } from "./dialogs";
-import { Icon } from "./icons";
-import { useProgram } from "./program";
-import Wave, { type Voices } from "./Wave";
+import { DownloadDialog, megabytes } from "./dialogs";
+import { Icon, type IconName } from "./icons";
+import { useActivity, useProgram } from "./program";
+import { SettingsDialog, type Tab } from "./settings";
+import Wave from "./Wave";
 
 const WORDS = {
-  fr: { talk: "Parler français", on: "Je t'écoute", wait: "Chargement", empty: "Touche le bouton et parle. Ce qu'on te répond s'affiche ici." },
-  en: { talk: "Speak English", on: "Listening", wait: "Loading", empty: "Tap the button and speak. The translation appears here." },
-  ru: { talk: "Говорить по-русски", on: "Слушаю", wait: "Загрузка", empty: "Нажмите кнопку и говорите. Перевод появится здесь." },
+  fr: { talk: "Parler français", on: "Je t'écoute", work: "Je traduis…", say: "Je parle", wait: "Un instant…", empty: "Touche le bouton et parle. Ce qu'on te répond s'affiche ici." },
+  en: { talk: "Speak English", on: "Listening", work: "Translating…", say: "Speaking", wait: "One moment…", empty: "Tap the button and speak. The translation appears here." },
+  ru: { talk: "Говорить по-русски", on: "Слушаю", work: "Перевожу…", say: "Говорю", wait: "Минутку…", empty: "Нажмите кнопку и говорите. Перевод появится здесь." },
 };
+const DENIED = "IA Vocal a besoin du micro pour t'entendre. Autorise-le dans Autorisations, puis Micro.";
 
 let allowed = false;
 /** Demande le micro à Android la première fois. */
@@ -24,19 +26,22 @@ async function microphone() {
     stream.getTracks().forEach((t) => t.stop());
     allowed = true;
   } catch {
-    throw "IA Vocal a besoin du micro. Autorise-le dans les paramètres d'Android : Applications, IA Vocal, Autorisations.";
+    throw DENIED;
   }
 }
 
 /** Une moitié de l'écran, pour la personne qui parle `lang`. */
-function Side({ lang, scope, phase, lines, onTalk }:
-  { lang: "fr" | Lang; scope: Scope; phase: Phase; lines: Entry[]; onTalk: () => void }) {
+function Side({ lang, scope, phase, now, lines, onTalk }:
+  { lang: "fr" | Lang; scope: Scope; phase: Phase; now: Activity; lines: Entry[]; onTalk: () => void }) {
   const words = WORDS[lang];
   const list = useRef<HTMLOListElement>(null);
   useEffect(() => {
     if (list.current) list.current.scrollTop = list.current.scrollHeight;
   }, [lines]);
   const running = phase.kind === "running";
+  // Le micro est coupé pendant « je parle » : ne pas laisser croire qu'on écoute.
+  const step = phase.kind === "busy" ? "wait" : !running ? "talk" : now.saying ? "say" : now.working && !now.speaking ? "work" : "on";
+  const icon: IconName = step === "say" ? "sound" : "mic";
   const mine = (e: Entry) => e.scope === scope;
   return (
     <section className={`side ${lang === "fr" ? "me" : "them"}${running ? " on" : ""}`} lang={lang}>
@@ -44,34 +49,22 @@ function Side({ lang, scope, phase, lines, onTalk }:
         {lines.length === 0 && <li className="empty">{words.empty}</li>}
         {lines.map((e, i) => <li key={i} className={mine(e) ? "own" : "heard"}>{mine(e) ? e.line.src : e.line.dst}</li>)}
       </ol>
-      <button className="go" aria-pressed={running} disabled={phase.kind === "busy"} onClick={onTalk}>
-        <Icon name="mic" size={26} />
-        {phase.kind === "busy" ? words.wait : running ? words.on : words.talk}
+      <button className="go" data-step={step} aria-pressed={running} disabled={step === "wait"} onClick={onTalk}>
+        <Icon name={icon} size={26} />
+        {words[step]}
       </button>
+      <p className="sr" role="status">{running ? words[step] : ""}</p>
     </section>
   );
 }
 
 export default function Face() {
   const { data, asked, setAsked, download, error, clear, fail, set } = useProgram();
-  const [panel, setPanel] = useState<"voix" | "modeles" | null>(null);
-  const levels = useRef<Voices>({ micLevel: 0, listenLevel: 0 });
+  const [tab, setTab] = useState<Tab | null>(new URLSearchParams(location.search).get("reglages") as Tab | null);
   const phases = data?.phases;
   const active: Scope | null = phases?.mic.kind === "running" ? "mic" : phases?.listen.kind === "running" ? "listen" : null;
 
-  // Niveau du micro : l'onde entre les deux moitiés.
-  useEffect(() => {
-    if (!active) return;
-    const timer = setInterval(async () => {
-      if (document.hidden) return;
-      const [micLevel, , listenLevel] = await api.levels();
-      levels.current = { micLevel, listenLevel };
-    }, 50);
-    return () => {
-      clearInterval(timer);
-      levels.current = { micLevel: 0, listenLevel: 0 };
-    };
-  }, [active]);
+  const { levels, mic: me, listen: other } = useActivity(active !== null);
 
   // Android coupe le micro d'une application cachée : autant s'arrêter.
   useEffect(() => {
@@ -90,9 +83,9 @@ export default function Face() {
   const broken = [phases.mic, phases.listen].find((p) => p.kind === "error");
 
   return (
-    <Failure value={{ text: error, clear }}>
+    <Failure value={{ text: error, clear, action: error === DENIED ? { label: "Ouvrir les réglages", run: () => void api.openAppSettings() } : undefined }}>
       <div className="face">
-        <Side lang={s.lang} scope="listen" phase={phases.listen} lines={data.lines} onTalk={talk("listen")} />
+        <Side lang={s.lang} scope="listen" phase={phases.listen} now={other} lines={data.lines} onTalk={talk("listen")} />
         <div className="seam">
           <Wave state={levels} running={active !== null} first="them" />
           <div className="middle">
@@ -101,21 +94,20 @@ export default function Face() {
               <Select value={s.lang} label="Langue de la personne en face" onChange={(lang) => change({ lang: lang as Lang })}
                 options={[{ value: "en", label: "Français et anglais" }, { value: "ru", label: "Français et russe" }]} />
             </span>
-            <button onClick={() => setPanel("voix")} aria-label="Voix et réglages"><Icon name="sliders" size={20} /></button>
-            <button onClick={() => setPanel("modeles")} aria-label="Modèles"><Icon name="cube" size={20} /></button>
+            <button onClick={() => setTab("voix")} aria-label="Réglages"><Icon name="sliders" size={22} /></button>
           </div>
         </div>
-        <Side lang="fr" scope="mic" phase={phases.mic} lines={data.lines} onTalk={talk("mic")} />
+        <Side lang="fr" scope="mic" phase={phases.mic} now={me} lines={data.lines} onTalk={talk("mic")} />
 
-        {broken && !panel && !asked && <p className="face-note error" role="alert">{broken.text}</p>}
-        {download?.active && !asked && !panel && (
+        {broken && !tab && !asked && <p className="face-note error" role="alert">{broken.text}</p>}
+        {download?.active && !asked && !tab && (
           <button className="face-note" onClick={() => setAsked([])}>Téléchargement : {megabytes(download.done)} sur {megabytes(download.total)}</button>
         )}
-        {!panel && !asked && <div className="toast"><FailureNote /></div>}
-        {panel === "voix" && <VoiceDialog s={s} set={change} onClose={() => setPanel(null)} voices={data.voices} models={data.models}
-          devices={null} running={phases.mic.kind === "running"} phone />}
-        {panel === "modeles" && <ModelsDialog s={s} set={change} onClose={() => setPanel(null)} models={data.models}
-          used={[...needed.mic, ...needed.listen]} download={download} fail={fail} />}
+        {!tab && !asked && <div className="toast"><FailureNote /></div>}
+        {tab && (
+          <SettingsDialog tab={tab} setTab={setTab} onClose={() => setTab(null)} data={data} s={s} set={change} devices={null}
+            download={download} running={phases.mic.kind === "running"} fail={fail} phone />
+        )}
         {asked && (
           <DownloadDialog key={asked.join()} scopes={asked} needed={needed} models={data.models} download={download}
             presets={[]} preset={null} presetModels={{}} phases={phases} onClose={() => setAsked(null)} fail={fail} phone />

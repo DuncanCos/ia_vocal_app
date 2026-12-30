@@ -27,6 +27,7 @@ export interface Settings {
   overlay: boolean;
   overlay_top: boolean;
   overlay_margin: number;
+  overlay_size: number;
   voices: boolean;
   denoise: boolean;
 }
@@ -68,10 +69,20 @@ export interface Entry {
   line: Line;
 }
 
+/** Ce que fait une chaîne à cet instant. */
+export interface Activity {
+  level: number;
+  speaking: boolean;
+  working: boolean;
+  saying: boolean;
+}
+
 export interface ModelInfo {
   key: string;
   label: string;
   group: string;
+  /** À quoi il sert, en quelques mots. */
+  title: string;
   about: string;
   size: number;
   license: string;
@@ -150,7 +161,9 @@ export const api = {
   update: (patch: Partial<Settings>) => invoke<void>("update", { patch }),
   toggle: (scope: Scope) => invoke<void>("toggle", { scope }),
   talk: (on: boolean) => invoke<void>("talk", { on }),
-  levels: () => invoke<[number, boolean, number, boolean]>("levels"),
+  levels: () => invoke<[Activity, Activity]>("levels"),
+  previewVoice: (voice: string) => invoke<void>("preview_voice", { voice }),
+  openAppSettings: () => invoke<void>("open_app_settings"),
   devices: () => invoke<Devices>("devices"),
   setCableAtLogin: (on: boolean) => invoke<void>("set_cable_at_login", { on }),
   apps: () => invoke<AudibleApp[]>("apps"),

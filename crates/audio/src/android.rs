@@ -206,6 +206,10 @@ impl Backend for Android {
         }))
     }
 
+    fn open_speaker(&self, sample_rate: u32) -> Result<Arc<dyn Sink>> {
+        self.open_output("", sample_rate, false)
+    }
+
     fn takes_turns(&self) -> bool {
         true
     }

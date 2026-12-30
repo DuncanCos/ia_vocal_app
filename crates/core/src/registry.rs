@@ -86,27 +86,30 @@ impl Model {
         }
     }
 
-    /// Rayon du catalogue et rôle du modèle, pour l'interface.
-    pub fn notes(&self) -> (&'static str, &'static str) {
-        const STT: &str = "Reconnaissance vocale";
-        const EN: &str = "Voix anglaises";
-        const RU: &str = "Voix russes";
-        const TRAD: &str = "Traduction";
+    /// Pour l'interface : rayon, à quoi le modèle sert, et ce qui le distingue.
+    pub fn notes(&self) -> (&'static str, &'static str, &'static str) {
+        const STT: &str = "Comprendre la parole";
+        const VOICE: &str = "Voix";
+        const TRAD: &str = "Traduire";
         const TOOLS: &str = "Outils";
         match self.key {
-            "parakeet" => (STT, "Le plus juste. L'écoute s'en sert toujours."),
-            "nemotron" => (STT, "Transcrit pendant que tu parles, le plus rapide. Demande aussi Parakeet."),
-            "canary" => (STT, "Moitié moins de mémoire, un peu moins juste."),
-            "kokoro" => (EN, "28 voix, femmes et hommes."),
-            "inflect" => (EN, "Une voix d'homme, trois fois plus rapide que Kokoro."),
-            "irina" => (RU, "Femme."),
-            "denis" | "dmitri" | "ruslan" => (RU, "Homme."),
-            "fr-en" | "fr-ru" => (TRAD, "Pour ma voix."),
-            "en-fr" | "ru-fr" => (TRAD, "Pour l'écoute."),
-            "silero" => (TOOLS, "Repère quand quelqu'un parle."),
-            "ten" => (TOOLS, "Repère la parole, plus réactif."),
-            "titanet" => (TOOLS, "Donne une couleur à chaque voix."),
-            "dpdfnet" => (TOOLS, "Atténue la musique de fond."),
+            "parakeet" => (STT, "Reconnaissance précise", "La plus juste. Les sous-titres s'en servent toujours."),
+            "nemotron" => (STT, "Reconnaissance rapide", "Écrit pendant que tu parles. Demande aussi la précise."),
+            "canary" => (STT, "Reconnaissance légère", "Moitié moins de mémoire, un peu moins juste."),
+            "kokoro" => (VOICE, "28 voix anglaises", "Femmes et hommes, accents américain et britannique."),
+            "inflect" => (VOICE, "Voix anglaise rapide", "Une voix d'homme, trois fois plus rapide que les autres."),
+            "denis" => (VOICE, "Voix russe, Denis", "Homme."),
+            "irina" => (VOICE, "Voix russe, Irina", "Femme."),
+            "dmitri" => (VOICE, "Voix russe, Dmitri", "Homme."),
+            "ruslan" => (VOICE, "Voix russe, Ruslan", "Homme."),
+            "fr-en" => (TRAD, "Français vers anglais", "Pour ce que tu dis."),
+            "fr-ru" => (TRAD, "Français vers russe", "Pour ce que tu dis."),
+            "en-fr" => (TRAD, "Anglais vers français", "Pour ce qu'on te dit."),
+            "ru-fr" => (TRAD, "Russe vers français", "Pour ce qu'on te dit."),
+            "silero" => (TOOLS, "Détection de parole", "Repère quand quelqu'un parle."),
+            "ten" => (TOOLS, "Détection de parole réactive", "Réagit plus vite, moins fiable avec du bruit."),
+            "titanet" => (TOOLS, "Reconnaître qui parle", "Donne une couleur à chaque voix."),
+            "dpdfnet" => (TOOLS, "Atténuer le bruit", "Baisse la musique et le bruit de fond."),
             key => panic!("modèle sans description : {key}"),
         }
     }
@@ -252,7 +255,7 @@ mod tests {
 
     #[test]
     fn every_model_is_described() {
-        assert!(MODELS.iter().all(|m| !m.notes().1.is_empty()));
+        assert!(MODELS.iter().all(|m| !m.notes().1.is_empty() && !m.notes().2.is_empty()));
     }
 
     #[test]

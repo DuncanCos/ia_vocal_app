@@ -11,7 +11,7 @@ use parking_lot::Mutex;
 
 use crate::denoise::Denoiser;
 use crate::registry as reg;
-use crate::settings::{Settings, SttBackend, Threads};
+use crate::settings::{Lang, Settings, SttBackend, Threads};
 use crate::stt::{SttSession, Transcriber};
 use crate::translation::Translator;
 use crate::tts::{is_british, Synthesizer};
@@ -129,6 +129,21 @@ impl Models {
         })
     }
 
+    fn synth(&self, l: &mut Loaded, usage: &'static str, lang: Lang, voice: &str) -> Result<Arc<Synthesizer>> {
+        let key = reg::tts_key(lang, voice);
+        let british = key == "kokoro" && is_british(voice);
+        let name = if british { format!("{key} (britannique)") } else { key.to_string() };
+        l.tts.get(usage, name, || Synthesizer::load(key, &reg::path(&self.dir, key), british, self.threads.tts))
+    }
+
+    /// Voix à faire entendre. Reste en mémoire seulement si elle sert ailleurs.
+    pub fn preview(&self, lang: Lang, voice: &str) -> Result<Arc<Synthesizer>> {
+        let mut l = self.loaded.lock();
+        let synth = self.synth(&mut l, "apercu", lang, voice)?;
+        l.tts.uses.remove("apercu");
+        Ok(synth)
+    }
+
     pub fn mic(&self, s: &Settings, status: &dyn Fn(&str)) -> Result<MicModels> {
         let mut l = self.loaded.lock();
         status("Chargement : reconnaissance vocale…");
@@ -143,12 +158,7 @@ impl Models {
         status("Chargement : traduction…");
         let translator = self.translator(&mut l, "mic", reg::mic_translation(s.lang))?;
         status("Chargement : synthèse vocale…");
-        let key = reg::tts_key(s.lang, s.voice());
-        let british = key == "kokoro" && is_british(s.voice());
-        let name = if british { format!("{key} (britannique)") } else { key.to_string() };
-        let synth = l
-            .tts
-            .get("mic", name, || Synthesizer::load(key, &reg::path(&self.dir, key), british, self.threads.tts))?;
+        let synth = self.synth(&mut l, "mic", s.lang, s.voice())?;
         trim_memory();
         Ok(MicModels { live: main.streaming(), stt: SttSession::new(main, fallback), translator, synth })
     }

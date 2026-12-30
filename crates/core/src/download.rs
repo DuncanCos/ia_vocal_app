@@ -38,6 +38,8 @@ const PAUSE: Duration = Duration::from_millis(if cfg!(test) { 10 } else { 2000 }
 /// Échecs de suite sans rien recevoir avant d'abandonner.
 const TRIES: u32 = 4;
 /// Vécu : sherpa-onnx republie parfois un modèle sous le même nom.
+const REFUSED: &str = "le serveur refuse ce fichier";
+const DAMAGED: &str = "fichier abîmé (empreinte incorrecte)";
 const REPLACED: &str = "ce fichier a été remplacé par son éditeur, mets IA Vocal à jour";
 
 pub fn install(model: &Model, models: &Path, cancelled: &dyn Fn() -> bool, progress: Progress) -> Result<()> {
@@ -70,6 +72,29 @@ pub fn install(model: &Model, models: &Path, cancelled: &dyn Fn() -> bool, progr
     Ok(())
 }
 
+/// L'échec d'un téléchargement en clair ; le détail technique va au journal.
+pub fn explain(e: &anyhow::Error) -> String {
+    use std::io::ErrorKind;
+    let text = format!("{e:#}");
+    let io = e.chain().find_map(|c| match c.downcast_ref::<ureq::Error>() {
+        Some(ureq::Error::Io(io)) => Some(io.kind()),
+        _ => c.downcast_ref::<std::io::Error>().map(|io| io.kind()),
+    });
+    if text.contains(REPLACED) {
+        "Un fichier a changé chez son éditeur : mets IA Vocal à jour.".into()
+    } else if text.contains(DAMAGED) {
+        "Un fichier est arrivé abîmé. Relance le téléchargement.".into()
+    } else if matches!(io, Some(ErrorKind::StorageFull | ErrorKind::QuotaExceeded)) {
+        "Plus assez de place sur l'appareil. Libère de l'espace, puis reprends.".into()
+    } else if text.contains(REFUSED) {
+        "Le serveur ne donne pas ce fichier pour l'instant. Réessaie plus tard.".into()
+    } else if matches!(io, Some(ErrorKind::PermissionDenied | ErrorKind::ReadOnlyFilesystem)) {
+        "IA Vocal n'a pas le droit d'écrire dans son dossier de modèles.".into()
+    } else {
+        "Connexion Internet interrompue. Reprends quand elle est revenue.".into()
+    }
+}
+
 fn fetch(model: &Model, part: &Path, cancelled: &dyn Fn() -> bool, progress: Progress) -> Result<()> {
     let mut tries = 0;
     loop {
@@ -92,7 +117,7 @@ fn fetch(model: &Model, part: &Path, cancelled: &dyn Fn() -> bool, progress: Pro
                     bail!(REPLACED);
                 }
                 if (400..500).contains(&status) {
-                    bail!("le serveur refuse ce fichier ({e})");
+                    bail!("{REFUSED} ({e})");
                 }
                 if cancelled() || tries >= TRIES {
                     return Err(e);
@@ -185,7 +210,7 @@ fn check(model: &Model, part: &Path) -> Result<()> {
     let got: String = hash.finalize().iter().map(|b| format!("{b:02x}")).collect();
     if got != model.sha256 {
         fs::remove_file(part)?;
-        bail!("fichier abîmé (empreinte incorrecte), relance le téléchargement");
+        bail!(DAMAGED);
     }
     Ok(())
 }
@@ -287,11 +312,21 @@ mod tests {
     }
 
     #[test]
+    fn network_failures_are_explained_in_plain_words() {
+        let dir = folder("sans-reseau");
+        let error = install(&model("m.onnx", "http://nulle-part.invalid/m", &[1; 10]), &dir, &|| false, &mut |_, _, _| {});
+        assert!(explain(&error.unwrap_err()).starts_with("Connexion Internet"));
+        let full = anyhow::Error::from(std::io::Error::from(std::io::ErrorKind::StorageFull)).context("« X » non téléchargé");
+        assert!(explain(&full).contains("place"));
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn a_damaged_file_is_refused() {
         let (url, _) = serve(vec![1; 1000], Fault::None);
         let dir = folder("abime");
         let error = install(&model("m.onnx", url, &[2; 1000]), &dir, &|| false, &mut |_, _, _| {}).unwrap_err();
-        assert!(format!("{error:#}").contains("abîmé"), "{error:#}");
+        assert!(explain(&error).contains("abîmé"), "{error:#}");
         assert_eq!(fs::read_dir(&dir).unwrap().count(), 0);
         fs::remove_dir_all(dir).unwrap();
     }
@@ -304,7 +339,7 @@ mod tests {
             fs::create_dir_all(&dir).unwrap();
             fs::write(dir.join(".essai.part"), vec![1; 50_000]).unwrap();
             let error = install(&model("m.onnx", url, &vec![1; size]), &dir, &|| false, &mut |_, _, _| {}).unwrap_err();
-            assert!(format!("{error:#}").contains("remplacé"), "{error:#}");
+            assert!(explain(&error).contains("mets IA Vocal à jour"), "{error:#}");
             assert_eq!(fs::read_dir(&dir).unwrap().count(), 0);
             fs::remove_dir_all(dir).unwrap();
         }

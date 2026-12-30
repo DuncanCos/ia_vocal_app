@@ -69,6 +69,8 @@ pub struct ModelInfo {
     key: &'static str,
     label: &'static str,
     group: &'static str,
+    /// À quoi il sert, en quelques mots.
+    title: &'static str,
     about: &'static str,
     size: u64,
     license: &'static str,
@@ -82,6 +84,7 @@ pub struct Download {
     pub active: bool,
     /// Modèle en cours, et ceux qui attendent.
     pub key: &'static str,
+    /// Ce qu'on télécharge, en clair.
     pub label: &'static str,
     pub queue: Vec<&'static str>,
     /// Octets reçus et attendus, tous modèles confondus.
@@ -137,24 +140,7 @@ impl Ui {
         #[cfg(desktop)]
         crate::tray::refresh(&self.handle);
         #[cfg(target_os = "android")]
-        self.keep_awake(running);
-    }
-
-    /// Pendant une conversation, personne ne touche l'écran : il ne doit pas s'éteindre.
-    #[cfg(target_os = "android")]
-    fn keep_awake(&self, on: bool) {
-        use tauri::Manager;
-        let Some(window) = self.handle.get_webview_window("main") else { return };
-        let asked = window.with_webview(move |w| {
-            w.jni_handle().exec(move |env, _, webview| {
-                if let Err(e) = env.call_method(webview, "setKeepScreenOn", "(Z)V", &[on.into()]) {
-                    log::warn!("écran allumé : {e}");
-                }
-            });
-        });
-        if let Err(e) = asked {
-            log::warn!("écran allumé : {e}");
-        }
+        crate::android::keep_awake(&self.handle, running); // personne ne touche l'écran pendant une conversation
     }
 
     fn engine_event(&self, event: Event) {
@@ -257,7 +243,7 @@ impl App {
         if new == old {
             return Ok(());
         }
-        let place = |s: &Settings| (s.overlay, s.overlay_top, s.overlay_margin);
+        let place = |s: &Settings| (s.overlay, s.overlay_top, s.overlay_margin, s.overlay_size);
         if new.overlay && place(&new) != place(&old) {
             *self.preview.lock() = Some(Instant::now() + PREVIEW);
         }
@@ -329,9 +315,9 @@ impl App {
 
     pub fn models(&self) -> Vec<ModelInfo> {
         let info = |m: &registry::Model| {
-            let (group, about) = m.notes();
+            let (group, title, about) = m.notes();
             let (installed, disk) = (m.installed(&self.models), m.disk(&self.models));
-            ModelInfo { key: m.key, label: m.label, group, about, size: m.size, license: m.license, installed, disk }
+            ModelInfo { key: m.key, label: m.label, group, title, about, size: m.size, license: m.license, installed, disk }
         };
         registry::MODELS.iter().map(info).collect()
     }
@@ -498,7 +484,7 @@ impl App {
                 if !cancelled {
                     log::error!("{e:#}");
                 }
-                error = Some(if cancelled { "Téléchargement annulé.".into() } else { format!("{e:#}.") });
+                error = Some(if cancelled { "Téléchargement annulé.".into() } else { download::explain(&e) });
                 *self.download.lock() = None;
                 break;
             }
@@ -516,6 +502,8 @@ impl App {
             unpacking: false,
             error,
         };
+        #[cfg(target_os = "android")]
+        crate::android::download_ended(&self.ui.handle, ok);
         self.ui.send("download", end);
         if ok {
             for scope in then {
@@ -529,7 +517,9 @@ impl App {
             Some(q) => (q.waiting.iter().map(|m| m.key).collect(), q.total),
             None => return,
         };
-        let state = Download { active: true, key: m.key, label: m.label, queue, done, total, unpacking, error: None };
+        let state = Download { active: true, key: m.key, label: m.notes().1, queue, done, total, unpacking, error: None };
+        #[cfg(target_os = "android")]
+        crate::android::downloading(&self.ui.handle, (done * 100 / total.max(1)) as i32);
         self.ui.send("download", state);
     }
 
@@ -546,7 +536,7 @@ impl App {
         for (scope, needed) in [(Scope::Mic, view.needed_mic), (Scope::Listen, view.needed_listen)] {
             if self.engine.running(scope) && needed.contains(&key) {
                 let what = if scope == Scope::Mic { "la traduction" } else { "l'écoute" };
-                return Err(anyhow!("« {} » sert en ce moment : arrête d'abord {what}.", model.label));
+                return Err(anyhow!("« {} » sert en ce moment : arrête d'abord {what}.", model.notes().1));
             }
         }
         self.engine.forget(key);

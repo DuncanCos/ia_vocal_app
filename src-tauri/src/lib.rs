@@ -1,5 +1,7 @@
 //! Application IA Vocal (Tauri).
 
+#[cfg(target_os = "android")]
+mod android;
 #[cfg(desktop)]
 mod autostart;
 mod commands;
@@ -141,6 +143,8 @@ pub fn run() {
             commands::toggle,
             commands::talk,
             commands::levels,
+            commands::preview_voice,
+            commands::open_app_settings,
             commands::devices,
             commands::set_cable_at_login,
             commands::apps,

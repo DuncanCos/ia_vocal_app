@@ -6,7 +6,7 @@
 //! l'ordre des phrases est conservé.
 
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -17,9 +17,9 @@ use parking_lot::Mutex;
 
 use crate::audio::{Backend, Frame, Framer, KeyPoller, Level, Sink, Source, Target};
 use crate::models::{ListenModels, MicModels, Models};
-use crate::pipeline::{ms, worker, AudioChunk, Emit, Event, Scope, Segment, SttItem};
+use crate::pipeline::{ms, worker, AudioChunk, Emit, Event, InFlight, Scope, Segment, SttItem};
 use crate::registry as reg;
-use crate::settings::{Settings, VadConfig};
+use crate::settings::{Lang, Settings, VadConfig};
 use crate::stt::SttSession;
 use crate::text::detect_lang;
 use crate::translation::Translator;
@@ -34,6 +34,10 @@ const LONGEST_TURN: Duration = Duration::from_secs(10);
 pub struct Meter {
     pub level: Level,
     pub speaking: Arc<AtomicBool>,
+    /// Phrases finies de dire, pas encore affichées.
+    pub working: Arc<AtomicU32>,
+    /// La traduction est en train d'être dite.
+    pub saying: Arc<AtomicBool>,
 }
 
 struct Running {
@@ -64,6 +68,8 @@ pub struct Engine {
     listen: Mutex<Option<Running>>,
     /// Voix reconnues, gardées tant qu'on écoute la même application.
     voices: Mutex<Option<(Target, Arc<Mutex<VoiceTracker>>)>>,
+    /// Aperçu d'une voix en cours de lecture.
+    sample: Mutex<Option<Arc<dyn Sink>>>,
     /// Bouton « maintenir pour parler » de l'interface.
     pub talk: Arc<AtomicBool>,
     pub mic_meter: Meter,
@@ -76,13 +82,16 @@ fn segment_thread(
     frames: Receiver<Frame>,
     out: Sender<SttItem>,
     stop: Arc<AtomicBool>,
-    speaking: Arc<AtomicBool>,
+    meter: Meter,
 ) -> std::io::Result<JoinHandle<()>> {
     worker("decoupage", frames, stop, move |frame| {
-        let on = seg.feed(&frame, &mut |item| {
+        let on = seg.feed(&frame, &mut |mut item| {
+            if let SttItem::Segment(s) = &mut item {
+                s.flight = Some(InFlight::new(&meter.working));
+            }
             let _ = out.send(item);
         });
-        speaking.store(on, Ordering::Relaxed);
+        meter.speaking.store(on, Ordering::Relaxed);
         Ok(())
     })
 }
@@ -144,6 +153,7 @@ impl Engine {
             mic: Mutex::new(None),
             listen: Mutex::new(None),
             voices: Mutex::new(None),
+            sample: Mutex::new(None),
             talk: Arc::default(),
             mic_meter: Meter::default(),
             listen_meter: Meter::default(),
@@ -179,13 +189,31 @@ impl Engine {
         }
     }
 
+    /// Fait entendre une voix dans le haut-parleur, jamais dans le micro virtuel.
+    /// Rend la main à la fin ; un nouvel aperçu coupe le précédent.
+    pub fn preview(&self, lang: Lang, voice: &str, speed: f32) -> Result<()> {
+        if let Some(old) = self.sample.lock().take() {
+            old.abort();
+        }
+        self.require(&[reg::tts_key(lang, voice)])?;
+        let synth = self.models.preview(lang, voice)?;
+        let text = match lang {
+            Lang::En => "Hi, nice to meet you. This is what I sound like.",
+            Lang::Ru => "Здравствуйте, приятно познакомиться. Вот так я звучу.",
+        };
+        let audio = synth.say(text, voice, speed)?;
+        let speaker = self.audio.open_speaker(synth.sample_rate())?;
+        *self.sample.lock() = Some(speaker.clone());
+        speaker.play(&audio, synth.sample_rate())
+    }
+
     fn require(&self, keys: &[&'static str]) -> Result<()> {
         let missing = reg::missing(self.models.dir(), keys);
         if missing.is_empty() {
             return Ok(());
         }
-        let names: Vec<_> = missing.iter().map(|m| m.label).collect();
-        Err(anyhow!("Modèles à télécharger : {}", names.join(", ")))
+        let names: Vec<_> = missing.iter().map(|m| m.notes().1).collect();
+        Err(anyhow!("Il manque : {}. Télécharge-les d'abord.", names.join(", ")))
     }
 
     /// Démarre (ou redémarre avec d'autres réglages) la traduction de ma voix.
@@ -230,7 +258,7 @@ impl Engine {
 
         let mut stt = m.stt;
         let mut threads = vec![
-            segment_thread(segmenter, frame_rx, stt_tx, stop.clone(), self.mic_meter.speaking.clone())?,
+            segment_thread(segmenter, frame_rx, stt_tx, stop.clone(), self.mic_meter.clone())?,
             worker("reconnaissance", stt_rx, stop.clone(), move |item| {
                 if let Some(seg) = stt.process(item) {
                     let _ = trad_tx.send(seg);
@@ -256,14 +284,17 @@ impl Engine {
         })?);
         let (emit, out, halted) = (self.emit.clone(), sink.clone(), stop.clone());
         let speaking = self.audio.takes_turns().then(|| self.mic_meter.speaking.clone());
-        threads.push(worker("lecture", play_rx, stop.clone(), move |chunk: AudioChunk| {
-            if let Some(seg) = &chunk.first_of {
+        let saying = self.mic_meter.saying.clone();
+        threads.push(worker("lecture", play_rx, stop.clone(), move |mut chunk: AudioChunk| {
+            if let Some(seg) = chunk.first_of.take() {
                 emit(Event::Line { scope: Scope::Mic, line: seg.line() });
             }
             if let Some(speaking) = &speaking {
                 wait_for_silence(speaking, &halted, LONGEST_TURN);
             }
+            saying.store(true, Ordering::Relaxed);
             let played = out.play(&chunk.samples, chunk.sample_rate);
+            saying.store(false, Ordering::Relaxed);
             waiting.fetch_sub(chunk.millis(), Ordering::Relaxed);
             if halted.load(Ordering::Relaxed) { Ok(()) } else { played }
         })?);
@@ -332,7 +363,7 @@ impl Engine {
         let mut stt = m.stt;
         let (translators, forced, emit) = (m.translators, forced_lang(s), self.emit.clone());
         let threads = vec![
-            segment_thread(segmenter, frame_rx, stt_tx, stop.clone(), self.listen_meter.speaking.clone())?,
+            segment_thread(segmenter, frame_rx, stt_tx, stop.clone(), self.listen_meter.clone())?,
             worker("ecoute-reconnaissance", stt_rx, stop.clone(), move |item| {
                 if let Some(seg) = recognize_with_voice(&mut stt, voices.as_ref(), item) {
                     let _ = trad_tx.send(seg);
