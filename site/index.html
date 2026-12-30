@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IA Vocal : parle français, on t'entend en anglais ou en russe</title>
+  <meta name="description" content="Application gratuite qui traduit ta voix en direct dans Discord, les jeux et les appels, et affiche les réponses en sous-titres français. Tout tourne sur ton PC. Linux et Windows.">
+  <meta name="theme-color" content="#101016">
+  <meta property="og:title" content="IA Vocal">
+  <meta property="og:description" content="Parle français, on t'entend en anglais ou en russe. Gratuit, open source, sur ton PC.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://ia-vocal.dunkan.xyz/">
+  <meta property="og:image" content="https://ia-vocal.dunkan.xyz/images/application.webp">
+  <link rel="icon" type="image/png" href="images/icone.png">
+  <link rel="preload" href="polices/IAVocalTitre-Bold.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script src="systeme.js" defer></script>
+</head>
+<body>
+  <header class="top wrap">
+    <a class="brand" href="./"><img src="images/icone.png" width="36" height="36" alt="">IA Vocal</a>
+    <a href="https://github.com/DuncanCos/ia_vocal_app">Code source</a>
+  </header>
+
+  <main>
+    <section class="hero wrap">
+      <div class="pitch">
+        <h1>Parle français. Sur Discord, on t'entend en anglais.</h1>
+        <p>IA Vocal traduit ta voix en direct, en anglais ou en russe, et affiche en sous-titres français ce qu'on te répond. Tout tourne sur ton PC, sans carte graphique : ta voix n'est jamais envoyée en ligne.</p>
+        <p class="act">
+          <a class="button" id="principal" href="#telecharger">Choisir mon téléchargement</a>
+          <a href="#telecharger" id="autres" hidden>Autres systèmes</a>
+        </p>
+        <p class="small">Gratuit et open source. Version 0.1.0, la première.</p>
+      </div>
+
+      <div class="talk" role="img" aria-label="Exemple de conversation : tes phrases françaises deviennent de l'anglais, les réponses en anglais et en russe deviennent des sous-titres français.">
+        <div class="say me"><span class="who">Moi</span><p class="src">J'arrive, laissez-moi deux minutes.</p><p class="dst">I'm coming, give me two minutes.</p></div>
+        <div class="say v1"><span class="who">Voix 1</span><p class="src">Take your time, we still need a healer.</p><p class="dst">Prends ton temps, il nous manque un soigneur.</p></div>
+        <div class="say v2"><span class="who">Voix 2</span><p class="src">Я могу лечить, если никто не против.</p><p class="dst">Je peux soigner si personne n'est contre.</p></div>
+      </div>
+    </section>
+
+    <section class="wrap both">
+      <img class="shot" src="images/application.webp" width="2200" height="1440" loading="lazy" alt="La fenêtre d'IA Vocal : choix du micro, boutons Écoute et Ma voix, et la conversation traduite à droite.">
+      <div class="ways">
+        <div class="way mic">
+          <h2>Ma voix</h2>
+          <p>Dans Discord, un jeu ou un appel, choisis le micro d'IA Vocal. Environ une demi-seconde après la fin de ta phrase, les autres entendent la traduction, dite par une voix de synthèse.</p>
+        </div>
+        <div class="way listen">
+          <h2>Écoute</h2>
+          <p>IA Vocal écoute une application ou tout le PC, atténue la musique de fond et affiche les sous-titres par-dessus tes fenêtres, avec une couleur par voix.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="get" id="telecharger">
+      <div class="wrap">
+        <h2>Télécharger</h2>
+        <ul class="files">
+          <li><h3>Windows 10 et 11</h3><p>Installateur, 9 Mo</p><a class="button" id="windows" href="https://github.com/DuncanCos/ia_vocal_app/releases/download/v0.1.0/ia-vocal_0.1.0_x64-setup.exe">Télécharger le .exe</a></li>
+          <li><h3>Fedora, openSUSE</h3><p>Paquet RPM, 19 Mo</p><a class="button" href="https://github.com/DuncanCos/ia_vocal_app/releases/download/v0.1.0/ia-vocal-0.1.0.x86_64.rpm">Télécharger le .rpm</a></li>
+          <li><h3>Debian 12, Ubuntu 22.04 et après</h3><p>Paquet DEB, 19 Mo</p><a class="button" href="https://github.com/DuncanCos/ia_vocal_app/releases/download/v0.1.0/ia-vocal_0.1.0_amd64.deb">Télécharger le .deb</a></li>
+          <li><h3>Autres Linux</h3><p>AppImage, 97 Mo</p><a class="button" id="linux" href="https://github.com/DuncanCos/ia_vocal_app/releases/download/v0.1.0/ia-vocal_0.1.0_x86_64.AppImage">Télécharger l'AppImage</a></li>
+        </ul>
+        <p>La version Windows n'a pas encore été essayée sur un vrai PC. Si quelque chose coince, <a class="whole" href="https://github.com/DuncanCos/ia_vocal_app/issues">signale-le ici</a>. Une version Android est prévue.</p>
+        <p>Pour vérifier un fichier, compare son empreinte avec <a href="https://github.com/DuncanCos/ia_vocal_app/releases/download/v0.1.0/SHA256SUMS">SHA256SUMS</a>.</p>
+      </div>
+    </section>
+
+    <section class="wrap install">
+      <div>
+        <h2>Installer sous Windows</h2>
+        <ol>
+          <li>Installe <a href="https://vb-audio.com/Cable/">VB-CABLE</a>, le micro virtuel, puis redémarre.</li>
+          <li>Lance l'installateur. S'il est bloqué par « Windows a protégé votre ordinateur », c'est qu'il n'est pas signé : clique sur « Informations complémentaires », puis « Exécuter quand même ».</li>
+          <li>Dans Discord, choisis le micro « CABLE Output ».</li>
+        </ol>
+      </div>
+      <div>
+        <h2>Installer sous Linux</h2>
+        <ol>
+          <li>Installe le fichier depuis le dossier où il est téléchargé :
+            <pre><code># Fedora
+sudo dnf install ./ia-vocal-0.1.0.x86_64.rpm
+# Debian, Ubuntu
+sudo apt install ./ia-vocal_0.1.0_amd64.deb</code></pre>
+            Pour l'AppImage, rends-la exécutable, puis lance-la :
+            <pre><code>chmod +x ia-vocal_0.1.0_x86_64.AppImage
+./ia-vocal_0.1.0_x86_64.AppImage</code></pre></li>
+          <li>Dans Discord, choisis « IA Vocal (micro virtuel) ». Il se crée tout seul au lancement.</li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="wrap first">
+      <h2>Au premier lancement</h2>
+      <p>L'application te propose un préréglage et télécharge ses modèles, une seule fois. Ensuite, plus besoin d'Internet.</p>
+      <table>
+        <thead><tr><th scope="col">Préréglage</th><th scope="col">À télécharger</th><th scope="col">Mémoire</th><th scope="col">Attente avant la voix</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Équilibré</th><td>940 Mo</td><td>1,45 Go</td><td>0,52 s</td></tr>
+          <tr><th scope="row">Réactif</th><td>1,1 Go</td><td>1,9 Go</td><td>0,25 s</td></tr>
+          <tr><th scope="row">Léger</th><td>300 Mo</td><td>0,66 Go</td><td>0,33 s</td></tr>
+        </tbody>
+      </table>
+      <p class="small">Du français vers l'anglais, mesuré sur un Ryzen 5 7640U. L'écoute ajoute jusqu'à 740 Mo.</p>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <p>Logiciel libre sous licence GPL 3.0 ou ultérieure.</p>
+    <p><a href="https://github.com/DuncanCos/ia_vocal_app">Code source</a> <a href="https://github.com/DuncanCos/ia_vocal_app/issues">Signaler un problème</a> <a href="https://dunkan.xyz">dunkan.xyz</a></p>
+  </footer>
+</body>
+</html>

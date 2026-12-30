@@ -1,0 +1,121 @@
+/* Couleurs et noms repris de l'application (ui/src/style.css, ui/src/lines.tsx). */
+@font-face { font-family: Display; src: url(polices/IAVocalTitre-Bold.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: Texte; src: url(polices/IAVocalTexte-Regular.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: Texte; src: url(polices/IAVocalTexte-Medium.woff2) format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: Texte; src: url(polices/IAVocalTexte-Bold.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+
+:root {
+  --bg: #101016;
+  --panel: #1a1a24;
+  --line: #2e2e3b;
+  --text: #ececf1;
+  --muted: #a9a9bb;
+  --mic: #6a4cf0;
+  --mic-text: #b3a1ff;
+  --listen: #1c659f;
+  --listen-text: #7cc4ff;
+  --voice-2: #ffb86b;
+  color-scheme: dark;
+  font: 400 1.0625rem/1.6 Texte, system-ui, sans-serif;
+}
+* { box-sizing: border-box; margin: 0; }
+html { scroll-behavior: smooth; }
+body { background: var(--bg); color: var(--text); overflow-x: hidden; }
+.wrap { width: min(100% - 2.5rem, 72rem); margin-inline: auto; }
+h1, h2, h3 { font-family: Display, system-ui, sans-serif; font-weight: 700; line-height: 1.15; text-wrap: balance; }
+h2 { font-size: 1.75rem; }
+h3 { font-size: 1.15rem; }
+p, li { max-width: 66ch; text-wrap: pretty; }
+a { color: inherit; text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid #fff; outline-offset: 3px; border-radius: 4px; }
+.whole { white-space: nowrap; }
+.small { font-size: 0.94rem; color: var(--muted); }
+.button {
+  display: inline-block; padding: 0.8rem 1.4rem; border-radius: 99px; background: var(--mic); color: #fff;
+  font-weight: 700; text-decoration: none;
+}
+.button:hover { background: #7a5fff; }
+
+.top { display: flex; justify-content: space-between; align-items: center; padding-block: 1.25rem; }
+.brand { display: flex; align-items: center; gap: 0.6rem; font: 700 1.2rem Display, system-ui, sans-serif; text-decoration: none; }
+
+/* accueil : la promesse à gauche, la conversation en grand à droite */
+.hero { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 3rem 4.5rem; align-items: center; padding-block: 3.5rem 6rem; }
+.pitch { display: grid; gap: 1.25rem; }
+.hero h1 { font-size: 2.35rem; }
+.act { display: flex; flex-wrap: wrap; align-items: center; gap: 0.9rem 1.4rem; margin-top: 0.5rem; }
+
+.talk { display: grid; gap: 2.4rem; }
+.say { max-width: 34rem; }
+.say p { max-width: none; }
+.who { font-size: 0.94rem; font-weight: 700; }
+.src { color: var(--muted); font-size: 1.05rem; }
+.dst { font: 700 clamp(1.7rem, 3.3vw, 2.7rem)/1.14 Display, system-ui, sans-serif; text-wrap: balance; margin-top: 0.2rem; }
+.me .who, .me .dst { color: var(--mic-text); }
+.v1 .who, .v1 .dst { color: var(--listen-text); }
+.v2 .who, .v2 .dst { color: var(--voice-2); }
+.v1, .v2 { margin-left: clamp(0rem, 5vw, 4.5rem); }
+
+/* la phrase d'abord, sa traduction 0,52 s après : l'attente mesurée du préréglage Équilibré */
+@media (prefers-reduced-motion: no-preference) {
+  .say { --t: 0.3s; }
+  .v1 { --t: 1.9s; }
+  .v2 { --t: 3.4s; }
+  .who, .src { animation: show 0.25s var(--t) both; }
+  .dst { animation: spoken 0.8s calc(var(--t) + 0.52s) both cubic-bezier(0.3, 0, 0.3, 1); }
+  @keyframes show { from { opacity: 0; } }
+  @keyframes spoken {
+    from { -webkit-mask-position: 100% 0; mask-position: 100% 0; }
+    to { -webkit-mask-position: 0 0; mask-position: 0 0; }
+  }
+  .dst { -webkit-mask: linear-gradient(90deg, #000 45%, transparent 55%) 0 0 / 230% 100%; mask: linear-gradient(90deg, #000 45%, transparent 55%) 0 0 / 230% 100%; }
+}
+
+.both { padding-bottom: 6rem; }
+.shot { display: block; width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--line); }
+.ways { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem 4.5rem; margin-top: 2.5rem; }
+.way h2 { margin-bottom: 0.6rem; }
+.mic h2 { color: var(--mic-text); }
+.listen h2 { color: var(--listen-text); }
+
+/* la bande violette du bouton « Ma voix » */
+.get { background: var(--mic); color: #fff; padding-block: 4.5rem; }
+.get h2 { font-size: 2.35rem; margin-bottom: 1.5rem; }
+.files { list-style: none; padding: 0; margin-bottom: 2rem; border-top: 1px solid #9c87ff; }
+.files li {
+  display: grid; grid-template-columns: 1.2fr 1fr auto; gap: 0.4rem 1.5rem; align-items: center;
+  max-width: none; padding-block: 1.1rem; border-bottom: 1px solid #9c87ff;
+}
+.files .button { background: #fff; color: #3a22b0; min-width: 15rem; text-align: center; }
+.files .button:hover { background: #e4deff; }
+.files .yours h3::after { content: " (ton système)"; font-weight: 400; font-family: Texte, system-ui, sans-serif; }
+.get .wrap > p + p { margin-top: 0.75rem; }
+
+.install { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3rem 4.5rem; padding-block: 5rem; }
+.install ol { padding-left: 1.3rem; margin-top: 1.25rem; display: grid; gap: 0.9rem; }
+.install li::marker { font-weight: 700; color: var(--mic-text); }
+pre { overflow-x: auto; margin-block: 0.6rem; padding: 0.8rem 1rem; border-radius: 8px; background: var(--panel); font-size: 0.86rem; line-height: 1.7; }
+
+.first { padding-bottom: 5.5rem; }
+.first h2 { margin-bottom: 0.6rem; }
+table { margin-block: 1.5rem 1rem; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 0.75rem 1rem 0.75rem 0; border-bottom: 1px solid var(--line); }
+thead th { font-weight: 500; color: var(--muted); }
+
+footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.75rem 2rem; padding-block: 2rem 3rem; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.94rem; }
+footer a { margin-right: 1.25rem; }
+
+@media (max-width: 860px) {
+  .hero { grid-template-columns: minmax(0, 1fr); padding-block: 1.5rem 4rem; }
+  .hero h1 { font-size: clamp(1.8rem, 7.5vw, 2.35rem); }
+  .ways, .install { grid-template-columns: minmax(0, 1fr); }
+  .both { padding-bottom: 4rem; }
+  .install { padding-block: 4rem; }
+  .files li { grid-template-columns: minmax(0, 1fr); }
+  .files .button { margin-top: 0.5rem; }
+  .v1, .v2 { margin-left: 1.25rem; }
+  table { font-size: 0.94rem; }
+  th, td { padding-right: 0.6rem; vertical-align: bottom; }
+}

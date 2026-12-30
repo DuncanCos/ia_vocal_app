@@ -6,9 +6,11 @@ Tout tourne sur l'appareil, sans carte graphique. Rien n'est envoyé en ligne ; 
 
 ## Installer
 
+Télécharger : **[ia-vocal.dunkan.xyz](https://ia-vocal.dunkan.xyz)** (page dans `site/`, fichiers dans les [versions](https://github.com/DuncanCos/ia_vocal_app/releases) du dépôt).
+
 | Système | Fichier | À savoir |
 |---|---|---|
-| Windows 10/11 | `IA Vocal_x.y.z_x64-setup.exe` | Installe aussi [VB-CABLE](https://vb-audio.com/Cable/), le micro virtuel, puis redémarre. |
+| Windows 10/11 | `ia-vocal_x.y.z_x64-setup.exe` | Installe aussi [VB-CABLE](https://vb-audio.com/Cable/), le micro virtuel, puis redémarre. |
 | Fedora, openSUSE | `.rpm` | Le micro virtuel est créé tout seul (PipeWire ou PulseAudio). |
 | Autres Linux | `.AppImage` ou `.deb` | Pareil. |
 
