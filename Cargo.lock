@@ -1916,7 +1916,7 @@ dependencies = [
 
 [[package]]
 name = "ia-vocal"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "crossbeam-channel",
@@ -1940,7 +1940,7 @@ dependencies = [
 
 [[package]]
 name = "ia-vocal-audio"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "crossbeam-channel",
@@ -1956,7 +1956,7 @@ dependencies = [
 
 [[package]]
 name = "ia-vocal-cli"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -1971,7 +1971,7 @@ dependencies = [
 
 [[package]]
 name = "ia-vocal-core"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "bzip2 0.6.1",
@@ -1988,6 +1988,7 @@ dependencies = [
  "sherpa-onnx",
  "tar",
  "ureq 3.6.0",
+ "whichlang",
 ]
 
 [[package]]
@@ -5468,6 +5469,12 @@ dependencies = [
  "windows",
  "windows-core",
 ]
+
+[[package]]
+name = "whichlang"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0b9aa3ad29c3d08283ac6b769e3ec15ad1ddb88af7d2e9bc402c574973b937e7"
 
 [[package]]
 name = "winapi"

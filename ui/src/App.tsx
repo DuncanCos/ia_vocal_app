@@ -5,6 +5,7 @@ import { DownloadDialog, megabytes, missingSize } from "./dialogs";
 import { Icon, type IconName } from "./icons";
 import { keyLabel } from "./keys";
 import { Said } from "./lines";
+import { LANG_OPTIONS, language } from "./langs";
 import { useActivity, useProgram } from "./program";
 import { SettingsDialog, type Tab } from "./settings";
 import Wave from "./Wave";
@@ -15,7 +16,7 @@ const average = (v: number[]) => Math.round(v.reduce((a, b) => a + b, 0) / v.len
 function status(phase: Phase, now: Activity, s: Settings): string {
   if (phase.kind !== "running") return phase.text || "Prêt";
   if (now.speaking) return "Je t'écoute…";
-  if (now.saying) return s.lang === "en" ? "On t'entend en anglais" : "On t'entend en russe";
+  if (now.saying) return `On t'entend en ${language(s.lang).name.toLowerCase()}`;
   if (now.working) return "Je traduis…";
   return s.ptt ? `Maintiens ${keyLabel(s.ptt_key)} pour parler` : "Parle en français";
 }
@@ -95,8 +96,7 @@ export default function App() {
           </label>
           <label>
             <span>On m'entend en</span>
-            <Select value={s.lang} onChange={(lang) => set({ lang: lang as Settings["lang"] })}
-              options={[{ value: "en", label: "Anglais" }, { value: "ru", label: "Russe" }]} />
+            <Select value={s.lang} onChange={(lang) => set({ lang: lang as Settings["lang"] })} options={LANG_OPTIONS} />
           </label>
         </div>
         {cable?.ready && !s.output_device && <p className="hint">Dans Discord, choisis le micro « {cable.mic} ».</p>}

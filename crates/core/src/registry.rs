@@ -2,7 +2,8 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::settings::{HeardLang, Lang, Settings, SttBackend, VadModel};
+use crate::langs::Lang;
+use crate::settings::{Settings, SttBackend, VadModel};
 
 const SHERPA: &str = "https://github.com/k2-fsa/sherpa-onnx/releases/download";
 /// Export maison d'OPUS-MT (tools/export_marian.py), publié avec l'application.
@@ -52,6 +53,22 @@ pub const MODELS: &[Model] = &[
         "c86d0803737de13d441923ff3b3f309482fab8d7af3ec85949942809eb9a3660", "CC0"),
     model!("ruslan", "Ruslan", "vits-piper-ru_RU-ruslan-medium", "tts-models/vits-piper-ru_RU-ruslan-medium.tar.bz2", 67210684,
         "0690b1cad01f86e8db9ba988af24898bdc1af774e23cb2e46b9c730269b6fd83", "CC-BY-NC-SA 4.0 (non commercial)"),
+    model!("claude", "Claude", "vits-piper-es_MX-claude-high", "tts-models/vits-piper-es_MX-claude-high.tar.bz2", 67207890,
+        "ec33fb689c248fe64810aab564cba97babf0f506672cfd404928d46e751a4721", "Apache-2.0"),
+    model!("davefx", "Davefx", "vits-piper-es_ES-davefx-medium", "tts-models/vits-piper-es_ES-davefx-medium.tar.bz2", 67184952,
+        "a3f6beb54a9cb893279f72978a22f807a4d9fc9c7848157b524d5cc7b7f58b22", "CC0"),
+    model!("kerstin", "Kerstin", "vits-piper-de_DE-kerstin-low", "tts-models/vits-piper-de_DE-kerstin-low.tar.bz2", 67107768,
+        "4bfe121d5f690a3b87acecd7ae1e70b48f4589ce6ae9f45a1809e6eb19fad97b", "CC0"),
+    model!("thorsten", "Thorsten", "vits-piper-de_DE-thorsten-medium", "tts-models/vits-piper-de_DE-thorsten-medium.tar.bz2", 67214254,
+        "50487d9c95fdf2191f31d2588569381063ba1591dcd4c7d4bdd30f12b2191714", "CC0"),
+    model!("paola", "Paola", "vits-piper-it_IT-paola-medium", "tts-models/vits-piper-it_IT-paola-medium.tar.bz2", 67221173,
+        "7541f75778afa164e44e34baaef63befad7698595df26a95ca944b63ef1a16b4", "CC0"),
+    model!("riccardo", "Riccardo", "vits-piper-it_IT-riccardo-x_low", "tts-models/vits-piper-it_IT-riccardo-x_low.tar.bz2", 26496614,
+        "8ad0791558ae2b3e96054fc5756ae3ae2f6457fb1765bc01f43bbab85e0a7021", "M-AILABS (libre, avec mention)"),
+    model!("faber", "Faber", "vits-piper-pt_BR-faber-medium", "tts-models/vits-piper-pt_BR-faber-medium.tar.bz2", 67183065,
+        "7add3f923ad6bc25ca8a192805fd1a64d1b3893e4611c4a9719545a825039a83", "CC0"),
+    model!("tugao", "Tugão", "vits-piper-pt_PT-tugao-medium", "tts-models/vits-piper-pt_PT-tugao-medium.tar.bz2", 67195014,
+        "6b4f0a7bfc957bef26d6ac0703a8fa1ba659c8ab2df8b294f20206551859070c", "CC0"),
     model!("fr-en", "Français → anglais", "trad/opus-mt-fr-en", "", 101511136,
         "419191f19d4d1ae4d640162865945f921f77b85e7f37badfc8c1c8606d597b5c", "Apache-2.0"),
     model!("fr-ru", "Français → russe", "trad/opus-mt-fr-ru", "", 124612456,
@@ -60,6 +77,15 @@ pub const MODELS: &[Model] = &[
         "87521f9701e5e3762934eb4a208369690ac001797c390f2f4900d4fb953f925a", "Apache-2.0"),
     model!("ru-fr", "Russe → français", "trad/opus-mt-ru-fr", "", 99036431,
         "ba654d447b3f4af59a43ab3c88671a414664b7f1bd8992ae815deb66846c9920", "Apache-2.0"),
+    model!("romanes", "OPUS-MT", "trad/opus-mt-tc-big-itc-itc",
+        "https://github.com/DuncanCos/ia_vocal_app/releases/download/models-v3/opus-mt-tc-big-itc-itc.tar.bz2", 267382254,
+        "a384914264be72505cb35d9869c2016522cd550683afbfad9f8896d014671040", "CC-BY-4.0"),
+    model!("fr-de", "Français → allemand", "trad/opus-mt-fr-de",
+        "https://github.com/DuncanCos/ia_vocal_app/releases/download/models-v3/opus-mt-fr-de.tar.bz2", 106020940,
+        "01c1c65723db5f2a17c10401bf0cb63e5ddc4f2c0658db1ac8665523b2e81ca1", "Apache-2.0"),
+    model!("de-fr", "Allemand → français", "trad/opus-mt-de-fr",
+        "https://github.com/DuncanCos/ia_vocal_app/releases/download/models-v3/opus-mt-de-fr.tar.bz2", 109611752,
+        "e5c9ac271529dadd9b99bdd7a47d8fe3c68f21569e358d7e91a9a3653080adb5", "Apache-2.0"),
     model!("silero", "Silero", "silero_vad.onnx", "asr-models/silero_vad.onnx", 643854,
         "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6", "MIT"),
     model!("ten", "TEN", "ten-vad.onnx", "asr-models/ten-vad.onnx", 332211,
@@ -102,6 +128,17 @@ impl Model {
             "irina" => (VOICE, "Voix russe, Irina", "Femme."),
             "dmitri" => (VOICE, "Voix russe, Dmitri", "Homme."),
             "ruslan" => (VOICE, "Voix russe, Ruslan", "Homme."),
+            "claude" => (VOICE, "Voix espagnole, Claude", "Femme, accent du Mexique."),
+            "davefx" => (VOICE, "Voix espagnole, Davefx", "Homme, accent d'Espagne."),
+            "kerstin" => (VOICE, "Voix allemande, Kerstin", "Femme."),
+            "thorsten" => (VOICE, "Voix allemande, Thorsten", "Homme."),
+            "paola" => (VOICE, "Voix italienne, Paola", "Femme."),
+            "riccardo" => (VOICE, "Voix italienne, Riccardo", "Homme."),
+            "faber" => (VOICE, "Voix portugaise, Faber", "Homme, accent du Brésil."),
+            "tugao" => (VOICE, "Voix portugaise, Tugão", "Accent du Portugal."),
+            "romanes" => (TRAD, "Espagnol, italien, portugais", "Vers le français et depuis le français. Un seul fichier pour les trois langues."),
+            "fr-de" => (TRAD, "Français vers allemand", "Pour ce que tu dis."),
+            "de-fr" => (TRAD, "Allemand vers français", "Pour ce qu'on te dit."),
             "fr-en" => (TRAD, "Français vers anglais", "Pour ce que tu dis."),
             "fr-ru" => (TRAD, "Français vers russe", "Pour ce que tu dis."),
             "en-fr" => (TRAD, "Anglais vers français", "Pour ce qu'on te dit."),
@@ -160,7 +197,6 @@ pub const KOKORO_VOICES: &[&str] = &[
     "am_michael", "am_onyx", "am_puck", "am_santa", "bf_alice", "bf_emma", "bf_isabella", "bf_lily",
     "bm_daniel", "bm_fable", "bm_george", "bm_lewis",
 ];
-pub const RUSSIAN_VOICES: &[&str] = &["denis", "irina", "dmitri", "ruslan"];
 
 #[derive(Clone, Debug, serde::Serialize)]
 pub struct Voice {
@@ -171,23 +207,22 @@ pub struct Voice {
 }
 
 pub fn voices(lang: Lang) -> Vec<Voice> {
-    let ids: Vec<&'static str> = match lang {
-        Lang::En => KOKORO_VOICES.iter().copied().chain(["inflect"]).collect(),
-        Lang::Ru => RUSSIAN_VOICES.to_vec(),
-    };
-    ids.into_iter().map(|id| Voice { id, label: voice_label(id), model: tts_key(lang, id) }).collect()
+    if lang == Lang::En {
+        let ids = KOKORO_VOICES.iter().copied().chain(["inflect"]);
+        return ids.map(|id| Voice { id, label: english_label(id), model: tts_key(lang, id) }).collect();
+    }
+    let label = |id: &str, kind: &str| format!("{} ({kind})", Model::get(id).label);
+    lang.get().voices.iter().map(|(id, kind)| Voice { id, label: label(id, kind), model: id }).collect()
 }
 
-pub fn voice_label(id: &str) -> String {
+fn english_label(id: &str) -> String {
     let (kind, name) = id.split_once('_').unwrap_or(("", id));
-    let kind = match (kind, name) {
-        ("af", _) => "femme, États-Unis",
-        ("am", _) => "homme, États-Unis",
-        ("bf", _) => "femme, Royaume-Uni",
-        ("bm", _) => "homme, Royaume-Uni",
-        (_, "inflect") => "homme, États-Unis, rapide",
-        (_, "irina") => "femme",
-        _ => "homme",
+    let kind = match kind {
+        "af" => "femme, États-Unis",
+        "am" => "homme, États-Unis",
+        "bf" => "femme, Royaume-Uni",
+        "bm" => "homme, Royaume-Uni",
+        _ => "homme, États-Unis, rapide",
     };
     let mut name = name.to_string();
     if let Some(c) = name.get_mut(..1) {
@@ -196,29 +231,15 @@ pub fn voice_label(id: &str) -> String {
     format!("{name} ({kind})")
 }
 
-/// Modèle de synthèse d'une voix.
+/// Modèle de synthèse d'une voix ; une voix disparue du catalogue laisse place à la première.
 pub fn tts_key(lang: Lang, voice: &str) -> &'static str {
     match lang {
         Lang::En if voice == "inflect" => "inflect",
         Lang::En => "kokoro",
-        Lang::Ru => RUSSIAN_VOICES.iter().find(|v| **v == voice).copied().unwrap_or("denis"),
-    }
-}
-
-pub fn mic_translation(lang: Lang) -> &'static str {
-    match lang {
-        Lang::En => "fr-en",
-        Lang::Ru => "fr-ru",
-    }
-}
-
-/// Traductions utiles à l'écoute : (langue entendue, modèle).
-pub fn listen_translations(heard: HeardLang) -> &'static [(&'static str, &'static str)] {
-    match heard {
-        HeardLang::Auto => &[("en", "en-fr"), ("ru", "ru-fr")],
-        HeardLang::En => &[("en", "en-fr")],
-        HeardLang::Ru => &[("ru", "ru-fr")],
-        HeardLang::Fr => &[],
+        _ => {
+            let voices = lang.get().voices;
+            voices.iter().find(|(id, _)| *id == voice).unwrap_or(&voices[0]).0
+        }
     }
 }
 
@@ -228,14 +249,19 @@ pub fn mic_models(s: &Settings) -> Vec<&'static str> {
     if s.stt == SttBackend::Nemotron {
         keys.push("parakeet"); // mots isolés, voir stt.rs
     }
-    keys.extend([mic_translation(s.lang), tts_key(s.lang, s.voice())]);
+    keys.extend([s.lang.get().to.model, tts_key(s.lang, s.voice())]);
     keys
 }
 
 /// Modèles nécessaires à l'écoute.
 pub fn listen_models(s: &Settings) -> Vec<&'static str> {
     let mut keys = vec!["silero", "parakeet"];
-    keys.extend(listen_translations(s.listen_lang).iter().map(|(_, key)| *key));
+    for lang in &s.listen_langs {
+        let model = lang.get().from.model;
+        if !keys.contains(&model) {
+            keys.push(model); // un modèle peut servir à plusieurs langues
+        }
+    }
     if s.voices {
         keys.push("titanet");
     }
@@ -252,6 +278,7 @@ pub fn missing(models: &Path, keys: &[&str]) -> Vec<&'static Model> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::langs::LANGUAGES;
 
     #[test]
     fn every_model_is_described() {
@@ -260,9 +287,14 @@ mod tests {
 
     #[test]
     fn voices_have_labels_and_models() {
-        assert_eq!(voice_label("af_heart"), "Heart (femme, États-Unis)");
-        let ru = voices(Lang::Ru);
-        assert!(ru.iter().all(|v| Model::get(v.model).key == v.id));
+        assert_eq!(english_label("af_heart"), "Heart (femme, États-Unis)");
+        for l in LANGUAGES {
+            let own = voices(l.lang);
+            assert!(own.iter().all(|v| v.model == tts_key(l.lang, v.id) && v.label.contains(" (")));
+            for route in [l.to, l.from] {
+                assert_eq!(Model::get(route.model).notes().0, "Traduire");
+            }
+        }
         assert_eq!(voices(Lang::En).len(), 29);
     }
 
@@ -273,7 +305,9 @@ mod tests {
         s.lang = Lang::Ru;
         s.voice_ru = "voix disparue".into();
         assert_eq!(*mic_models(&s).last().unwrap(), "denis");
-        s.listen_lang = HeardLang::Fr;
+        s.listen_langs = vec![Lang::Es, Lang::De, Lang::It];
+        assert_eq!(listen_models(&s), ["silero", "parakeet", "romanes", "de-fr", "titanet", "dpdfnet"]);
+        s.listen_langs.clear();
         s.voices = false;
         assert_eq!(listen_models(&s), ["silero", "parakeet", "dpdfnet"]);
         for m in MODELS {

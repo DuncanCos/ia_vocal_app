@@ -1,11 +1,11 @@
-//! Traduit les lignes de l'entrée standard : `trad <dossier du modèle> [threads] [tours]`.
+//! Traduit les lignes de l'entrée standard : `trad <dossier du modèle> [threads] [tours] [marque de langue]`.
 //! Sortie : une traduction par ligne ; temps médian sur l'erreur standard.
 use std::io::BufRead;
 fn main() -> anyhow::Result<()> {
     let a: Vec<String> = std::env::args().collect();
     let threads = a.get(2).map_or(1, |s| s.parse().unwrap());
     let rounds: usize = a.get(3).map_or(1, |s| s.parse().unwrap());
-    let tokens = a.get(4).is_some();
+    let tag = a.get(4).map(String::as_str);
     let t0 = std::time::Instant::now();
     let mut tr = ia_vocal_core::translation::Translator::load(a[1].as_ref(), threads, 256)?;
     tr.warmup()?;
@@ -14,9 +14,8 @@ fn main() -> anyhow::Result<()> {
     let mut times = Vec::new();
     for r in 0..rounds {
         for l in &lines {
-            if tokens { println!("{:?}", tr.tokenize(l)?); continue; }
             let t = std::time::Instant::now();
-            let out = tr.translate(l)?;
+            let out = tr.sentence(l, tag)?;
             times.push(t.elapsed().as_secs_f64() * 1e3);
             if r == 0 { println!("{out}"); }
         }

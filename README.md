@@ -1,6 +1,6 @@
 # IA Vocal
 
-Parle en français : Discord, les jeux et les appels entendent de l'anglais ou du russe, environ une demi-seconde après la fin de ta phrase. Dans l'autre sens, IA Vocal écoute une application et affiche ce qu'on dit en sous-titres français, une couleur par voix, par-dessus toutes les fenêtres.
+Parle en français : Discord, les jeux et les appels entendent de l'anglais, de l'espagnol, de l'allemand, de l'italien, du portugais ou du russe, environ une demi-seconde après la fin de ta phrase. Dans l'autre sens, IA Vocal écoute une application et affiche ce qu'on dit en sous-titres français, une couleur par voix, par-dessus toutes les fenêtres.
 
 Tout tourne sur l'appareil, sans carte graphique. Rien n'est envoyé en ligne ; Internet ne sert qu'à télécharger les modèles, une fois.
 
@@ -62,4 +62,4 @@ cargo run --release -p ia-vocal-cli -- offline phrase.wav --output sortie.wav
 
 ## Licence
 
-GPL-3.0-or-later. Les voix russes et Inflect passent par espeak-ng, lui-même sous GPL. Les modèles ont chacun leur licence, visible dans Réglages, « Stockage » : la voix Ruslan est réservée à un usage non commercial, et celle de la voix Irina n'est pas connue.
+GPL-3.0-or-later. Les voix Piper (toutes les langues sauf l'anglais) et Inflect passent par espeak-ng, lui-même sous GPL. Les modèles ont chacun leur licence, visible dans Réglages, « Stockage » : la voix Ruslan est réservée à un usage non commercial, et celle de la voix Irina n'est pas connue.

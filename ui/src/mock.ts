@@ -8,9 +8,10 @@ const empty = query.has("vide");
 const active = query.has("actif") || location.hash === "#overlay";
 
 let settings: Settings = {
-  lang: "en", voice_en: "af_heart", voice_ru: "denis", speed: 1, stt: "parakeet", vad: "silero", threshold: 0.5,
+  lang: (query.get("langue") ?? "en") as Settings["lang"],
+  voice_en: "af_heart", voice_es: "claude", voice_de: "thorsten", voice_it: "paola", voice_pt: "faber", voice_ru: "denis", speed: 1, stt: "parakeet", vad: "silero", threshold: 0.5,
   silence_ms: 300, ptt: query.has("ptt"), ptt_key: "f8", catch_up: true, monitor: false, input_device: "", output_device: "",
-  listen_target: "Discord", listen_lang: "auto", listen_silence_ms: 500, overlay: true, overlay_top: false,
+  listen_target: "Discord", listen_langs: ["en", "ru"], listen_silence_ms: 500, overlay: true, overlay_top: false,
   overlay_margin: 8, overlay_size: 100, voices: true, denoise: true,
 };
 const PRESETS = {
@@ -23,7 +24,7 @@ const view = (): View => ({
   needed_listen: ["silero", "parakeet", "en-fr", "ru-fr", "titanet", "dpdfnet"],
 });
 const model = (key: string, group: string, title: string, label: string, about: string, mo: number, license = "Apache-2.0"): ModelInfo =>
-  ({ key, label, title, group, about, size: mo * 1e6, license, installed: !empty && !["nemotron", "canary", "inflect", "ten"].includes(key), disk: mo * 1.3e6 });
+  ({ key, label, title, group, about, size: mo * 1e6, license, installed: !empty && !["nemotron", "canary", "inflect", "ten", "claude", "davefx", "romanes", "de-fr"].includes(key), disk: mo * 1.3e6 });
 const [STT, VOICE, TRAD, TOOLS] = ["Comprendre la parole", "Voix", "Traduire", "Outils"];
 const models = [
   model("parakeet", STT, "Reconnaissance précise", "Parakeet", "La plus juste. Les sous-titres s'en servent toujours.", 488, "CC-BY-4.0"),
@@ -31,6 +32,9 @@ const models = [
   model("canary", STT, "Reconnaissance légère", "Canary", "Moitié moins de mémoire, un peu moins juste.", 154, "CC-BY-4.0"),
   model("kokoro", VOICE, "28 voix anglaises", "Kokoro", "Femmes et hommes, accents américain et britannique.", 350),
   model("inflect", VOICE, "Voix anglaise rapide", "Inflect", "Une voix d'homme, trois fois plus rapide que les autres.", 43),
+  model("claude", VOICE, "Voix espagnole, Claude", "Claude", "Femme, accent du Mexique.", 67), model("davefx", VOICE, "Voix espagnole, Davefx", "Davefx", "Homme, accent d'Espagne.", 67, "CC0"),
+  model("romanes", TRAD, "Espagnol, italien, portugais", "OPUS-MT", "Vers le français et depuis le français. Un seul fichier pour les trois langues.", 267, "CC-BY-4.0"),
+  model("de-fr", TRAD, "Allemand vers français", "OPUS-MT", "Pour ce qu'on te dit.", 110),
   model("denis", VOICE, "Voix russe, Denis", "Denis", "Homme.", 67, "CC0"), model("fr-en", TRAD, "Français vers anglais", "OPUS-MT", "Pour ce que tu dis.", 102),
   model("en-fr", TRAD, "Anglais vers français", "OPUS-MT", "Pour ce qu'on te dit.", 99), model("ru-fr", TRAD, "Russe vers français", "OPUS-MT", "Pour ce qu'on te dit.", 99),
   model("silero", TOOLS, "Détection de parole", "Silero", "Repère quand quelqu'un parle.", 0.6, "MIT"), model("ten", TOOLS, "Détection de parole réactive", "TEN", "Réagit plus vite, moins fiable avec du bruit.", 0.3),
@@ -61,10 +65,13 @@ const snapshot = (): Snapshot => ({
     ? { mic: { kind: "running", text: "" }, listen: phone ? { kind: "idle", text: "" } : { kind: "running", text: "Discord" } }
     : { mic: { kind: "idle", text: "" }, listen: { kind: "idle", text: "" } },
   models, lines: active ? lines : [],
-  voices: [
-    [{ id: "af_heart", label: "Heart (femme, États-Unis)", model: "kokoro" }, { id: "inflect", label: "Inflect (homme, États-Unis, rapide)", model: "inflect" }],
-    [{ id: "denis", label: "Denis (homme)", model: "denis" }],
-  ],
+  voices: {
+    en: [{ id: "af_heart", label: "Heart (femme, États-Unis)", model: "kokoro" }, { id: "inflect", label: "Inflect (homme, États-Unis, rapide)", model: "inflect" }],
+    es: [{ id: "claude", label: "Claude (femme, Mexique)", model: "claude" }, { id: "davefx", label: "Davefx (homme, Espagne)", model: "davefx" }],
+    de: [{ id: "thorsten", label: "Thorsten (homme)", model: "thorsten" }], it: [{ id: "paola", label: "Paola (femme)", model: "paola" }],
+    pt: [{ id: "faber", label: "Faber (homme, Brésil)", model: "faber" }], ru: [{ id: "denis", label: "Denis (homme)", model: "denis" }],
+  },
+  heard_models: { en: "en-fr", es: "romanes", de: "de-fr", it: "romanes", pt: "romanes", ru: "ru-fr" },
   platform: query.get("os") ?? "linux", version: "0.1.0",
 });
 const handlers = new Map<string, Set<(p: unknown) => void>>();

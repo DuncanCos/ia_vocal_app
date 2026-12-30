@@ -1,6 +1,6 @@
 # /// script
 # requires-python = "==3.12.*"
-# dependencies = ["torch", "transformers>=4.56,<5", "onnx", "onnxruntime==1.28.*", "sentencepiece", "numpy", "sacremoses", "onnxscript"]
+# dependencies = ["torch<2.15", "transformers>=4.56,<5", "onnx", "onnxruntime==1.28.*", "sentencepiece", "numpy", "sacremoses", "onnxscript"]
 # [[tool.uv.index]]
 # name = "pytorch-cpu"
 # url = "https://download.pytorch.org/whl/cpu"
@@ -10,7 +10,7 @@
 # ///
 """Exporte OPUS-MT (Marian) en ONNX int8 pour le moteur Rust.
 
-    uv run tools/export_marian.py [fr-en en-fr fr-ru ru-fr] [--out models/trad]
+    uv run tools/export_marian.py [fr-en en-fr fr-ru ru-fr fr-de de-fr tc-big-itc-itc] [--out models/trad]
 
 Pourquoi un export maison : dans les ONNX publiés (Xenova), la table de
 vocabulaire partagée est reconvertie en flottants à chaque mot (~10 ms par mot,
@@ -95,14 +95,19 @@ class Decoder(nn.Module):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("pairs", nargs="*", default=["fr-en", "en-fr", "fr-ru", "ru-fr"])
+    p.add_argument("pairs", nargs="*", default=["fr-en", "en-fr", "fr-ru", "ru-fr", "fr-de", "de-fr", "tc-big-itc-itc"])
     p.add_argument("--out", default="models/trad")
     p.add_argument("--weights", choices=["s8", "u8"], default="s8")
     a = p.parse_args()
     for pair in a.pairs:
         repo, out = f"Helsinki-NLP/opus-mt-{pair}", Path(a.out) / f"opus-mt-{pair}"
         out.mkdir(parents=True, exist_ok=True)
-        m = MarianMTModel.from_pretrained(repo, use_safetensors=True).eval()   # jamais de pickle
+        try:
+            m = MarianMTModel.from_pretrained(repo, use_safetensors=True).eval()
+        except OSError:
+            # Ancien format (fr-de, de-fr) : on n'en lit que les poids, sans exécuter le
+            # code qu'il pourrait contenir. torch 2.15 ne sait plus le faire, d'où « <2.15 ».
+            m = MarianMTModel.from_pretrained(repo, use_safetensors=False, weights_only=True).eval()
         c = m.config
         ids = torch.arange(100, 109)[None]
         enc, dec = Encoder(m).eval(), Decoder(m, c.pad_token_id).eval()
@@ -123,7 +128,7 @@ def main():
         for f in ("source.spm", "target.spm", "vocab.json"):
             shutil.copy(hf_hub_download(repo, f), out / f)
         (out / "config.json").write_text(json.dumps({
-            "source": repo, "license": "Apache-2.0", "layers": c.decoder_layers, "heads": c.decoder_attention_heads,
+            "source": repo, "license": "CC-BY-4.0" if "tc-big" in pair else "Apache-2.0", "layers": c.decoder_layers, "heads": c.decoder_attention_heads,
             "head_dim": c.d_model // c.decoder_attention_heads, "eos": c.eos_token_id, "start": c.decoder_start_token_id,
             "max_length": c.max_position_embeddings}, indent=1) + "\n")
         print(pair, {f.name: round(f.stat().st_size / 1e6, 1) for f in sorted(out.iterdir())}, flush=True)

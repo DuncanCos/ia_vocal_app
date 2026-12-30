@@ -4,6 +4,7 @@ pub mod audio;
 pub mod denoise;
 pub mod download;
 pub mod engine;
+pub mod langs;
 pub mod models;
 pub mod ort_shared;
 pub mod pipeline;

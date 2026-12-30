@@ -1,5 +1,6 @@
 //! Commandes appelées par l'interface.
 
+use std::collections::BTreeMap;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
@@ -7,7 +8,7 @@ use ia_vocal_core::audio::{App as Audible, Cable, Device};
 use ia_vocal_core::pipeline::Scope;
 use ia_vocal_core::presets::{Preset, Values};
 use ia_vocal_core::registry::{voices, Voice};
-use ia_vocal_core::settings::Lang;
+use ia_vocal_core::langs::LANGUAGES;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State};
 
@@ -43,7 +44,10 @@ pub struct Snapshot {
     phases: Phases,
     models: Vec<ModelInfo>,
     lines: Vec<Entry>,
-    voices: [Vec<Voice>; 2],
+    /// Voix de chaque langue.
+    voices: BTreeMap<&'static str, Vec<Voice>>,
+    /// Traduction qui sert à entendre chaque langue.
+    heard_models: BTreeMap<&'static str, &'static str>,
     platform: &'static str,
     version: String,
 }
@@ -56,7 +60,8 @@ pub fn snapshot(app: Shared, handle: AppHandle) -> Snapshot {
         phases: app.phases(),
         models: app.models(),
         lines: app.lines(),
-        voices: [voices(Lang::En), voices(Lang::Ru)],
+        heard_models: LANGUAGES.iter().map(|l| (l.code, l.from.model)).collect(),
+        voices: LANGUAGES.iter().map(|l| (l.code, voices(l.lang))).collect(),
         platform: std::env::consts::OS,
         version: handle.package_info().version.to_string(),
     }

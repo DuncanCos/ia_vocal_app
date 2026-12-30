@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 
 use ia_vocal_core::registry::{self as reg, Model};
-use ia_vocal_core::settings::Lang;
+use ia_vocal_core::langs::LANGUAGES;
 use ia_vocal_core::tts::{is_british, Synthesizer};
 
 /// Chaque voix installée parle, avec son propre timbre, et suit la vitesse.
@@ -14,7 +14,7 @@ fn every_voice_speaks() {
     let models = PathBuf::from(std::env::var("IAV_MODELS").expect("IAV_MODELS"));
     let mut heard: Vec<(String, Vec<f32>)> = Vec::new();
     let mut faults = Vec::new();
-    for (lang, text) in [(Lang::En, "Wait for me, I will be back in two minutes."), (Lang::Ru, "Подожди меня, я вернусь через две минуты.")] {
+    for (lang, text) in LANGUAGES.iter().map(|l| (l.lang, l.sample)) {
         let mut loaded: Option<(String, Synthesizer)> = None;
         for v in reg::voices(lang) {
             let model = Model::get(v.model);
@@ -25,7 +25,7 @@ fn every_voice_speaks() {
             let british = is_british(v.id);
             let key = format!("{} {british}", v.model);
             if loaded.as_ref().is_none_or(|(k, _)| *k != key) {
-                loaded = Some((key, Synthesizer::load(v.model, &models.join(model.path), british, 4).unwrap()));
+                loaded = Some((key, Synthesizer::load(v.model, &models.join(model.path), british, lang.get().sample, 4).unwrap()));
             }
             let (_, tts) = loaded.as_ref().unwrap();
             let [normal, fast] = [1.0, 1.5].map(|speed| tts.say(text, v.id, speed).unwrap());

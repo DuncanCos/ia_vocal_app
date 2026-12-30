@@ -7,7 +7,7 @@ use anyhow::{ensure, Result};
 use serde::Serialize;
 use serde_json::{json, Map, Value};
 
-use crate::settings::{write_atomic, Settings};
+use crate::settings::{migrate, write_atomic, Settings};
 
 pub type Values = Map<String, Value>;
 
@@ -81,12 +81,13 @@ pub fn apply(s: &Settings, values: &Values) -> Result<Settings> {
     Ok(serde_json::from_value::<Settings>(Value::Object(all))?.sane())
 }
 
-/// Vrai si les réglages courants sont ceux du préréglage. La voix de l'autre
-/// langue ne compte pas.
+/// Vrai si les réglages courants sont ceux du préréglage. Les voix des autres
+/// langues ne comptent pas.
 pub fn matches(values: &Values, s: &Settings) -> bool {
     let current = as_map(s);
-    let unused = if current.get("lang") == Some(&json!("ru")) { "voice_en" } else { "voice_ru" };
-    let mut keys = values.iter().filter(|(k, _)| k.as_str() != unused && current.contains_key(*k)).peekable();
+    let voice = format!("voice_{}", s.lang.code());
+    let unused = |k: &str| k.starts_with("voice_") && k != voice;
+    let mut keys = values.iter().filter(|(k, _)| !unused(k) && current.contains_key(*k)).peekable();
     keys.peek().is_some()
         && keys.all(|(k, v)| match (v.as_f64(), current[k].as_f64()) {
             (Some(a), Some(b)) => (a - b).abs() < 0.005,
@@ -98,10 +99,12 @@ type User = BTreeMap<String, Values>;
 
 pub fn load_user(path: &Path) -> User {
     let Ok(raw) = std::fs::read(path) else { return User::new() };
-    serde_json::from_slice(&raw).unwrap_or_else(|e| {
+    let mut user: User = serde_json::from_slice(&raw).unwrap_or_else(|e| {
         log::warn!("préréglages illisibles ({}) : {e}", path.display());
         User::new()
-    })
+    });
+    user.values_mut().for_each(migrate);
+    user
 }
 
 pub fn all(path: &Path) -> Vec<Preset> {

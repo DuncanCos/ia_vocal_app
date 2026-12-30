@@ -4,6 +4,7 @@ import { api, type Devices, type Download, type ModelInfo, type Settings, type S
 import { Check, Dialog, Field, Group, KeyPicker, Select, Slider } from "./controls";
 import { megabytes, toDownload } from "./dialogs";
 import { Icon } from "./icons";
+import { LANG_OPTIONS, LANGS, type Lang } from "./langs";
 
 export type Tab = "voix" | "soustitres" | "qualite" | "stockage" | "application";
 const NAMES: Record<Tab, string> = {
@@ -50,8 +51,8 @@ const split = (label: string) => {
 
 function MyVoice({ s, set, data, devices, reloadDevices, running, phone, fail }: Props) {
   const [playing, setPlaying] = useState(false);
-  const list = data.voices[s.lang === "en" ? 0 : 1];
-  const id = s.lang === "en" ? s.voice_en : s.voice_ru;
+  const list = data.voices[s.lang];
+  const id = s[`voice_${s.lang}`];
   const model = data.models.find((m) => m.key === list.find((v) => v.id === id)?.model);
   const kinds = [...new Set(list.map((v) => split(v.label)[1]))];
   const ready = (key: string) => data.models.find((m) => m.key === key)?.installed ?? true;
@@ -66,14 +67,11 @@ function MyVoice({ s, set, data, devices, reloadDevices, running, phone, fail }:
     <>
       <Group title="La voix qu'on entend">
         <Field label="Je parle français, on m'entend en">
-          <div className="segmented" role="radiogroup" aria-label="Langue">
-            <button role="radio" aria-checked={s.lang === "en"} onClick={() => set({ lang: "en" })}>Anglais</button>
-            <button role="radio" aria-checked={s.lang === "ru"} onClick={() => set({ lang: "ru" })}>Russe</button>
-          </div>
+          <Select value={s.lang} onChange={(lang) => set({ lang: lang as Lang })} options={LANG_OPTIONS} />
         </Field>
         <Field label="Voix" hint={model && !model.installed && running ? "En attendant le téléchargement, la voix précédente continue." : split(list.find((v) => v.id === id)?.label ?? "")[1]}>
           <div className="row">
-            <select value={id} aria-label="Voix" onChange={(e) => set(s.lang === "en" ? { voice_en: e.target.value } : { voice_ru: e.target.value })}>
+            <select value={id} aria-label="Voix" onChange={(e) => set({ [`voice_${s.lang}`]: e.target.value })}>
               {kinds.map((kind) => (
                 <optgroup key={kind} label={kind}>
                   {list.filter((v) => split(v.label)[1] === kind).map((v) => (
@@ -124,7 +122,7 @@ function MyVoice({ s, set, data, devices, reloadDevices, running, phone, fail }:
   );
 }
 
-function Subtitles({ s, set }: Props) {
+function Subtitles({ s, set, data }: Props) {
   const place = !s.overlay ? "non" : s.overlay_top ? "haut" : "bas";
   return (
     <>
@@ -147,13 +145,17 @@ function Subtitles({ s, set }: Props) {
         )}
       </Group>
       <Group title="Ce que j'écoute">
-        <Field label="Langue entendue">
-          <Select value={s.listen_lang} onChange={(v) => set({ listen_lang: v as Settings["listen_lang"] })}
-            options={[
-              { value: "auto", label: "Reconnaître tout seul (anglais, russe, français)" }, { value: "en", label: "Anglais" },
-              { value: "ru", label: "Russe" }, { value: "fr", label: "Français, sans traduire" },
-            ]} />
-        </Field>
+        <fieldset className="checks">
+          <legend>Langues que j'entends</legend>
+          {LANGS.map((l) => (
+            <Check key={l.code} label={l.name} checked={s.listen_langs.includes(l.code)} hint={toDownload(data.models, [data.heard_models[l.code]])}
+              onChange={(on) => set({ listen_langs: on ? [...s.listen_langs, l.code] : s.listen_langs.filter((x) => x !== l.code) })} />
+          ))}
+          <p className="hint">{s.listen_langs.length > 1 ? "La langue de chaque phrase est reconnue toute seule."
+            : s.listen_langs.length === 1 ? "Tout ce que j'entends est pris pour cette langue."
+            : "Aucune : j'écris ce que j'entends en français, sans traduire."}
+            {toDownload(data.models, [data.heard_models.es]) && " L'espagnol, l'italien et le portugais partagent un seul fichier."}</p>
+        </fieldset>
         <Check label="Une couleur par personne" checked={s.voices} onChange={(voices) => set({ voices })} hint="Reconnaît qui parle." />
         <Check label="Atténuer la musique de fond" checked={s.denoise} onChange={(denoise) => set({ denoise })}
           hint="Sans cela, une musique peut empêcher de voir la fin des phrases." />

@@ -52,30 +52,72 @@ pub fn is_hallucination(text: &str) -> bool {
     !norm.chars().any(char::is_alphabetic) || HALLUCINATIONS.iter().any(|h| norm.starts_with(h))
 }
 
-// Mots-outils fréquents : suffisent à séparer anglais et français sur une phrase.
-const FR_WORDS: &str = "le la les un une des du de et est je tu il elle nous vous ils elles pas que qui \
-    ce c'est ça mais pour avec sur dans oui non très bien suis j'ai il y au aux";
-const EN_WORDS: &str = "the an is are and i you he she we they it not that this what of to for with \
-    but yes no do don't it's i'm was have be my your just";
+/// Sans majuscule ni ponctuation, pour comparer deux phrases.
+pub fn bare(text: &str) -> String {
+    let lower = text.to_lowercase().replace('’', "'");
+    lower.split(|c: char| !(c.is_alphanumeric() || c == '\'' || c == '-')).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ")
+}
 
-/// « ru » (cyrillique), « fr » ou « en » : Parakeet ne renvoie pas la langue.
-pub fn detect_lang(text: &str) -> &'static str {
-    let letters: Vec<char> = text.chars().filter(|c| c.is_alphabetic()).collect();
-    if letters.is_empty() {
-        return "en";
+/// « Sí, sí. » -> « Sí. » : les modèles répètent volontiers un mot seul.
+fn undouble(source: &str, text: &str) -> Option<String> {
+    let twice = |s: &str| {
+        let s = bare(s);
+        let words: Vec<&str> = s.split(' ').collect();
+        let (a, b) = words.split_at(words.len() / 2);
+        words.len() > 1 && a == b
+    };
+    if twice(source) || !twice(text) {
+        return None;
     }
-    let cyrillic = letters.iter().filter(|c| ('\u{0400}'..='\u{04FF}').contains(*c)).count();
-    if cyrillic as f32 / letters.len() as f32 > 0.3 {
-        return "ru";
+    let half = bare(text).split(' ').count() / 2;
+    let end = text.split_whitespace().take(half).collect::<Vec<_>>().join(" ");
+    let last = text.trim_end().chars().last().filter(|c| !c.is_alphanumeric());
+    Some(end.trim_end_matches(|c: char| ",.!?…".contains(c)).to_string() + &last.map(String::from).unwrap_or_default())
+}
+
+/// « perche' » -> « perché », « C'e' » -> « C'è » : accents écrits à l'ancienne
+/// dans les sous-titres italiens dont le modèle s'est inspiré.
+fn italian_accents(text: &str) -> String {
+    const CUT: &[&str] = &["po'", "mo'", "di'", "da'", "fa'", "va'", "sta'", "be'", "to'", "ca'"]; // vraies élisions
+    let word = |w: &str| {
+        let core = w.trim_end_matches(|c: char| ",.;:!?…".contains(c));
+        let tail = &w[core.len()..];
+        let lower = core.to_lowercase();
+        let Some(stem) = core.strip_suffix('\'').filter(|s| !s.is_empty() && !CUT.contains(&lower.as_str()) && !w.starts_with('\'')) else {
+            return w.to_string();
+        };
+        let acute = lower.ends_with("che'") || matches!(lower.as_str(), "ne'" | "se'");
+        let mut chars = stem.chars();
+        let accented = match chars.next_back() {
+            Some('a') => 'à',
+            Some('e') if acute => 'é',
+            Some('e') => 'è',
+            Some('E') => 'È',
+            Some('i') => 'ì',
+            Some('o') => 'ò',
+            Some('u') => 'ù',
+            _ => return w.to_string(),
+        };
+        format!("{}{accented}{tail}", chars.as_str())
+    };
+    text.split(' ').map(word).collect::<Vec<_>>().join(" ")
+}
+
+/// Retire les tics des modèles, appris sur des sous-titres de films.
+pub fn tidy(source: &str, text: &str, lang: &str) -> String {
+    let dash = |s: &str| s.trim_start().starts_with(['-', '–']);
+    let mut out = text.trim();
+    if dash(out) && !dash(source) {
+        out = out.trim_start_matches(['-', '–', ' ']);
     }
-    let lower = text.to_lowercase();
-    let words: Vec<&str> = lower
-        .split(|c: char| !(c.is_alphanumeric() || c == '_' || c == '\''))
-        .filter(|w| !w.is_empty())
-        .collect();
-    let count = |list: &str| words.iter().filter(|w| list.split_whitespace().any(|x| x == **w)).count();
-    let accents = lower.chars().filter(|c| "éèêàâçùûîôœ".contains(*c)).count().min(3);
-    if count(FR_WORDS) + accents > count(EN_WORDS) { "fr" } else { "en" }
+    // « On y va ? » -> « Andiamo? - Sì. » : la réponse est inventée.
+    if !source.contains(" - ") {
+        if let Some(i) = ["? - ", "! - ", ". - "].iter().filter_map(|x| out.find(x)).min() {
+            out = &out[..=i];
+        }
+    }
+    let out = undouble(source, out).unwrap_or_else(|| out.to_string());
+    if lang == "it" { italian_accents(&out) } else { out }
 }
 
 #[cfg(test)]
@@ -98,10 +140,21 @@ mod tests {
     }
 
     #[test]
-    fn languages() {
-        assert_eq!(detect_lang("Привет, как дела?"), "ru");
-        assert_eq!(detect_lang("Where are you going?"), "en");
-        assert_eq!(detect_lang("C'est très bien, on y va."), "fr");
-        assert_eq!(detect_lang("123"), "en");
+    fn model_habits_are_removed() {
+        assert_eq!(tidy("Oui.", "Sí, sí.", "es"), "Sí.");
+        assert_eq!(tidy("T'es où ?", "¿Dónde estás, dónde estás?", "es"), "¿Dónde estás?");
+        assert_eq!(tidy("Quoi ?", "Cosa? Cosa?", "it"), "Cosa?");
+        assert_eq!(tidy("Non, non.", "No, no.", "it"), "No, no."); // dit deux fois
+        assert_eq!(tidy("On y va ?", "- Andiamo? - Sì.", "it"), "Andiamo?");
+        assert_eq!(tidy("Va là-bas.", "Go over there - now.", "en"), "Go over there - now.");
+        assert_eq!(tidy("Il y en a un.", "C'e' uno, perche' no?", "it"), "C'è uno, perché no?");
+        assert_eq!(tidy("Un peu.", "Un po'.", "it"), "Un po'.");
+        assert_eq!(tidy("Là.", "E' la citta' di Marco.", "it"), "È la città di Marco.");
+        assert_eq!(tidy("Ouais.", "Yes.", "en"), "Yes.");
+    }
+
+    #[test]
+    fn sentences_compare_without_punctuation() {
+        assert_eq!(bare("L’addition, s'il vous plaît !"), "l'addition s'il vous plaît");
     }
 }

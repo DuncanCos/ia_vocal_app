@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use anyhow::{ensure, Result};
 use ia_vocal_core::audio::resample;
-use ia_vocal_core::engine::{forced_lang, recognize_with_voice, subtitle, translate};
+use ia_vocal_core::engine::{recognize_with_voice, subtitle, translate, Heard};
 use ia_vocal_core::models::Models;
 use ia_vocal_core::pipeline::SttItem;
 use ia_vocal_core::registry as reg;
@@ -76,9 +76,10 @@ pub fn run(models_dir: &Path, s: &Settings, args: &Args) -> Result<()> {
         let mut m = models.listen(s, &quiet)?;
         let items = split(&VadConfig::listen(s), m.denoiser.clone(), false)?;
         let voices = m.embedder.take().map(|e| (e, Arc::new(Mutex::new(VoiceTracker::new(0.5)))));
+        let mut heard = Heard::new(s);
         for item in items {
             let Some(mut seg) = recognize_with_voice(&mut m.stt, voices.as_ref(), item) else { continue };
-            if !subtitle(&m.translators, forced_lang(s), &mut seg)? {
+            if !subtitle(&m.translators, &mut heard, &mut seg)? {
                 continue;
             }
             lines += 1;

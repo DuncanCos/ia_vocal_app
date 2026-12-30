@@ -5,14 +5,16 @@
 
 use std::collections::HashMap;
 use std::path::Path;
+use std::sync::Arc;
 
 use anyhow::{anyhow, bail, ensure, Context, Result};
 use ort::memory::Allocator;
 use ort::session::{builder::GraphOptimizationLevel, Session};
 use ort::value::{DynValue, Tensor};
+use parking_lot::Mutex;
 use sentencepiece_rs::SentencePieceProcessor;
 
-use crate::text::split_sentences;
+use crate::text::{bare, split_sentences, tidy};
 
 pub struct Translator {
     encoder: Session,
@@ -77,25 +79,17 @@ impl Translator {
         Ok(pieces.iter().map(|p| self.vocab.get(p).copied().unwrap_or(self.unk)).collect())
     }
 
-    pub fn translate(&mut self, text: &str) -> Result<String> {
-        let mut sentences = split_sentences(text);
-        if sentences.is_empty() {
-            sentences.push(text.to_string());
-        }
-        let mut out = Vec::with_capacity(sentences.len());
-        for s in &sentences {
-            out.push(self.sentence(s)?);
-        }
-        Ok(out.join(" ").trim().to_string())
-    }
-
     pub fn warmup(&mut self) -> Result<()> {
-        self.translate("Bonjour, ceci est un test.").map(|_| ())
+        self.sentence("Bonjour, ceci est un test.", None).map(|_| ())
     }
 
-    fn sentence(&mut self, text: &str) -> Result<String> {
+    /// `tag` : langue d'arrivée, pour un modèle qui en connaît plusieurs.
+    pub fn sentence(&mut self, text: &str, tag: Option<&str>) -> Result<String> {
         let c = &self.config;
         let mut ids = self.tokenize(text)?;
+        if let Some(tag) = tag {
+            ids.insert(0, *self.vocab.get(tag).with_context(|| format!("le modèle ne connaît pas {tag}"))?);
+        }
         ids.truncate(c.max_length - 1);
         ids.push(c.eos);
         let cross = self
@@ -133,5 +127,35 @@ impl Translator {
             }
         }
         Ok(out.replace('▁', " ").trim().to_string())
+    }
+}
+
+/// Une traduction prête à servir : d'une langue vers une autre.
+#[derive(Clone)]
+pub struct Translation {
+    pub model: Arc<Mutex<Translator>>,
+    pub tag: Option<&'static str>,
+    /// Langue d'arrivée.
+    pub to: &'static str,
+    /// Formules que le modèle rend mal.
+    pub phrases: &'static [(&'static str, &'static str)],
+}
+
+impl Translation {
+    pub fn translate(&self, text: &str) -> Result<String> {
+        let mut sentences = split_sentences(text);
+        if sentences.is_empty() {
+            sentences.push(text.to_string());
+        }
+        let mut out = Vec::with_capacity(sentences.len());
+        let mut model = self.model.lock();
+        for s in &sentences {
+            let known = bare(s);
+            out.push(match self.phrases.iter().find(|(source, _)| *source == known) {
+                Some((_, said)) => said.to_string(),
+                None => tidy(s, &model.sentence(s, self.tag)?, self.to),
+            });
+        }
+        Ok(out.join(" ").trim().to_string())
     }
 }

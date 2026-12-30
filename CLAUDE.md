@@ -16,6 +16,11 @@ Traduction vocale en temps réel, Rust + Tauri 2 + React. Remplace la version Py
 - Un fil par étape : l'ordre des phrases en dépend. Aucun calcul dans le fil de capture.
 - `sherpa-onnx` reste en **1.13.8** : la 2.x a retiré espeak-ng, donc les voix russes et Inflect. Il fournit aussi l'ONNX Runtime de la traduction (`ort_shared.rs`).
 - Rien d'affiché ne doit être grisé ou sans effet sans le dire à côté. Une voix ou un modèle ajouté : lancer `IAV_MODELS=$PWD/models cargo test --release -p ia-vocal-core --test choices -- --include-ignored` (chaque voix installée doit parler).
+- Une langue = une fiche dans `crates/core/src/langs.rs` (traductions, voix, formules), un réglage `voice_xx`, et ses mots dans `ui/src/langs.ts`. L'espagnol, l'italien et le portugais partagent le modèle « romanes », dans les deux sens : `Route::tag` choisit la langue d'arrivée.
+- `Language::phrases` : seulement des formules courantes dont on a vu le modèle se tromper. `text::tidy` retire les tics de sous-titres (tirets, mots doublés, « c'e' »).
+- La langue entendue vient de `whichlang` ; un mot trop court garde celle de la phrase d'avant.
+- Voix écartées : « dii » et « miro » (usage commercial interdit). Le message « Skip unknown phonemes U+0327 » de Kerstin est sans effet : elle dit bien « ich ».
+- Android 17 interdit à une application de joindre le réseau local : pour servir des modèles à l'émulateur, `adb reverse` et 127.0.0.1.
 - Un nouveau modèle se décrit dans `Model::notes` (`registry.rs`) : rayon, à quoi il sert et ce qui le distingue. L'interface parle de ce que ça fait (« Reconnaissance rapide »), le nom du modèle ne vient qu'en petit.
 - Une erreur montrée se comprend sans rien connaître au programme (`download::explain`) ; le détail technique va au journal.
 - L'état affiché est l'état réel : `Meter` distingue j'écoute, je traduis (`working`), je parle (`saying`).

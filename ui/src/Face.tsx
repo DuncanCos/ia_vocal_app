@@ -6,18 +6,11 @@ import { api, type Activity, type Entry, type Lang, type Phase, type Scope, type
 import { Failure, FailureNote, Select } from "./controls";
 import { DownloadDialog, megabytes } from "./dialogs";
 import { Icon, type IconName } from "./icons";
+import { FRENCH, LANGS, language } from "./langs";
 import { useActivity, useProgram } from "./program";
 import { SettingsDialog, type Tab } from "./settings";
 import Wave from "./Wave";
 
-const WORDS = {
-  fr: { talk: "Parler français", on: "Je t'écoute", work: "Je traduis…", say: "Je parle", wait: "Un instant…", empty: "Touche le bouton et parle. Ce qu'on te répond s'affiche ici.",
-    hold: "Maintiens et parle français", held: "Maintiens le bouton, parle, puis relâche. Ce qu'on te répond s'affiche ici." },
-  en: { talk: "Speak English", on: "Listening", work: "Translating…", say: "Speaking", wait: "One moment…", empty: "Tap the button and speak. The translation appears here.",
-    hold: "Hold to speak English", held: "Hold the button, speak, then let go. The translation appears here." },
-  ru: { talk: "Говорить по-русски", on: "Слушаю", work: "Перевожу…", say: "Говорю", wait: "Минутку…", empty: "Нажмите кнопку и говорите. Перевод появится здесь.",
-    hold: "Удерживайте и говорите", held: "Удерживайте кнопку, говорите, затем отпустите. Перевод появится здесь." },
-};
 const DENIED = "IA Vocal a besoin du micro pour t'entendre. Autorise-le dans Autorisations, puis Micro.";
 
 /** Bouton à maintenir : micro refermé après ce temps sans parler. */
@@ -43,7 +36,7 @@ function Side({ lang, scope, phase, now, lines, hold, held, blocked, onTalk, onH
   hold: boolean; held: boolean; blocked: boolean;
   onTalk: () => void; onHold: (finger: number) => void;
 }) {
-  const words = WORDS[lang];
+  const words = lang === "fr" ? FRENCH : language(lang).words;
   const list = useRef<HTMLOListElement>(null);
   useEffect(() => {
     if (list.current) list.current.scrollTop = list.current.scrollHeight;
@@ -149,7 +142,7 @@ export default function Face() {
   const needed = { mic: data.view.needed_mic, listen: data.view.needed_listen };
   const talk = (scope: Scope) => () => void microphone().then(() => api.toggle(scope)).catch(fail);
   // La personne en face parle la langue dans laquelle on me traduit.
-  const change = (patch: Partial<Settings>) => set(patch.lang ? { ...patch, listen_lang: patch.lang } : patch);
+  const change = (patch: Partial<Settings>) => set(patch.lang ? { ...patch, listen_langs: [patch.lang] } : patch);
   const broken = [phases.mic, phases.listen].find((p) => p.kind === "error");
 
   return (
@@ -161,9 +154,9 @@ export default function Face() {
           <Wave state={levels} running={hold ? held !== null : active !== null} first="them" />
           <div className="middle">
             <span className="langs">
-              Français<Icon name="swap" size={18} />{s.lang === "en" ? "English" : "Русский"}
+              Français<Icon name="swap" size={18} />{language(s.lang).own}
               <Select value={s.lang} label="Langue de la personne en face" onChange={(lang) => change({ lang: lang as Lang })}
-                options={[{ value: "en", label: "Français et anglais" }, { value: "ru", label: "Français et russe" }]} />
+                options={LANGS.map((l) => ({ value: l.code, label: `Français et ${l.name.toLowerCase()}` }))} />
             </span>
             <button onClick={() => setTab("voix")} aria-label="Réglages"><Icon name="sliders" size={22} /></button>
           </div>

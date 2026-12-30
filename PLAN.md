@@ -2,7 +2,7 @@
 
 Réécriture complète en Rust de la version Python (`../ia_vocal`), décidée le 22 décembre 2026.
 
-**Choix** : application gratuite et publique, sous GPL ; Windows, Linux et Android ; français vers anglais ou russe, et retour ; interface Tauri + React ; petit installateur, modèles téléchargés au premier lancement. Les modèles sur carte graphique (voix clonée, voix expressive, TranslateGemma) sont abandonnés.
+**Choix** : application gratuite et publique, sous GPL ; Windows, Linux et Android ; français vers anglais, espagnol, allemand, italien, portugais ou russe, et retour ; interface Tauri + React ; petit installateur, modèles téléchargés au premier lancement. Les modèles sur carte graphique (voix clonée, voix expressive, TranslateGemma) sont abandonnés.
 
 | Étape | Terminée quand | État |
 |---|---|---|
@@ -11,7 +11,7 @@ Réécriture complète en Rust de la version Python (`../ia_vocal`), décidée l
 | 3. Écoute | une application ou tout le PC, musique atténuée, une couleur par voix | fait sur Linux ; Windows écrit, jamais lancé |
 | 4. Interface | accueil, réglages, préréglages, sous-titres flottants, zone de notification | fait sur Linux ; Windows écrit, jamais lancé |
 | 5. Android | conversation face à face, puis sous-titres | face à face marche dans l'émulateur (Android 17) ; jamais lancé sur un vrai téléphone |
-| 6. Livraison | installateurs Windows et Linux, APK, licences | AppImage, RPM, deb et installateur Windows construits par la CI, version 0.3.0 publiée (0.3.1 pour Android) sur ia-vocal.dunkan.xyz ; APK construit et signé à la main |
+| 6. Livraison | installateurs Windows et Linux, APK, licences | AppImage, RPM, deb et installateur Windows construits par la CI, version 0.4.0 publiée sur ia-vocal.dunkan.xyz ; APK construit et signé à la main |
 
 ## À faire
 
@@ -23,3 +23,26 @@ Réécriture complète en Rust de la version Python (`../ia_vocal`), décidée l
 - [x] Parakeet et Kokoro, republiés sous le même nom les 25 et 26 décembre 2026 (la version 0.1.0 ne peut plus les télécharger), sont copiés dans la version `models-v2` du dépôt.
 - [ ] Copier aussi les autres modèles de sherpa-onnx (Nemotron, Canary, Inflect, voix russes, outils), qui peuvent changer de la même façon.
 - [ ] Plus tard : modèles maison du mémoire, Cohere Transcribe Nano.
+
+## Langues, étape 2 : « Je parle… »
+
+Chacun choisit sa langue ; tout passe par l'anglais, ce qui évite un modèle par paire. Mesures du 30 décembre 2026
+(chrF, 250 phrases Tatoeba récentes par sens) :
+
+| Sens | OPUS-MT direct | `tc-big-itc-itc` (utilisé) | Firefox, par l'anglais |
+|---|---|---|---|
+| fr→es / es→fr | 76,5 / 75,6 | **78,3 / 77,7** | 77,3 / 75,5 |
+| fr→it / it→fr | – / 76,9 | **77,6 / 77,5** | 75,8 / 75,7 |
+| fr→pt / pt→fr | – | **66,2** / 69,8 | 65,2 / **72,5** |
+| fr→de / de→fr | **70,0 / 69,2** | – | 68,6 / 68,3 |
+| fr→ru / ru→fr | 52,5 / 62,5 | – | **58,6** / 62,3 |
+
+- Modèles de Firefox : 32 Mo par sens, plus de 100 paires, MPL-2.0, moteur Rust `fxtranslate` (8 ms par phrase).
+  À héberger nous-mêmes (demande de Mozilla).
+- Leurs défauts à l'oral : mots seuls répétés (« Sí, sí. », corrigé par `text::tidy`) et contresens dus à l'anglais
+  (« L'addition » devient « El proyecto de ley », « J'ai plus de munitions » devient « I have more »).
+- `fxtranslate` compile un noyau ARM `i8mm` sans vérifier le processeur : il planterait sur les téléphones d'avant 2022
+  environ. Avec `portable`, il marche partout mais sept fois plus lentement (59 ms).
+- fr→ru : Firefox fait nettement mieux qu'OPUS-MT, à reprendre en premier.
+- Parakeet, 45 phrases FLEURS par langue : 3,2 % d'erreurs en italien, 3,6 % en espagnol, 6,2 % en portugais,
+  8,9 % en allemand. Il ne connaît ni le japonais, ni le chinois, ni l'arabe.

@@ -141,6 +141,9 @@ dialog::backdrop { background: rgb(46 6 18 / 0.55); }
 .check { display: flex; gap: 0.7rem; align-items: flex-start; cursor: pointer; }
 .check input { width: 1.2rem; height: 1.2rem; margin-top: 0.13rem; accent-color: var(--accent); flex: none; }
 .check .hint { display: block; }
+.checks { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.8rem 1rem; }
+.checks legend { padding: 0 0 0.7rem; }
+.checks > .hint { grid-column: 1 / -1; }
 .slider { display: flex; align-items: center; gap: 0.9rem; }
 .slider output { min-width: 4.4rem; text-align: right; font-variant-numeric: tabular-nums; }
 input[type="range"] { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 26px; background: none; cursor: pointer; }

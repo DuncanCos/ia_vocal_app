@@ -21,8 +21,8 @@ use crate::pipeline::{ms, worker, AudioChunk, Emit, Event, InFlight, Scope, Segm
 use crate::registry as reg;
 use crate::settings::{Lang, Settings, VadConfig};
 use crate::stt::SttSession;
-use crate::text::detect_lang;
-use crate::translation::Translator;
+use crate::langs::detect;
+use crate::translation::Translation;
 use crate::vad::Segmenter;
 use crate::voices::VoiceTracker;
 
@@ -100,20 +100,20 @@ fn segment_thread(
     })
 }
 
-pub fn translate(translator: &Mutex<Translator>, seg: &mut Segment) -> Result<bool> {
+pub fn translate(translation: &Translation, seg: &mut Segment) -> Result<bool> {
     let t0 = Instant::now();
-    seg.dst_text = translator.lock().translate(&seg.src_text)?;
+    seg.dst_text = translation.translate(&seg.src_text)?;
     seg.trad_ms = ms(t0);
     Ok(!seg.dst_text.is_empty())
 }
 
 /// Sous-titre en français : traduit selon la langue entendue.
 pub fn subtitle(
-    translators: &[(&'static str, Arc<Mutex<Translator>>)],
-    forced: Option<&'static str>,
+    translators: &[(&'static str, Translation)],
+    heard: &mut Heard,
     seg: &mut Segment,
 ) -> Result<bool> {
-    seg.lang = forced.unwrap_or_else(|| detect_lang(&seg.src_text));
+    seg.lang = heard.guess(&seg.src_text);
     match translators.iter().find(|(lang, _)| *lang == seg.lang) {
         Some((_, t)) => translate(t, seg),
         None => {
@@ -138,13 +138,24 @@ fn wait_for_silence(speaking: &AtomicBool, stop: &AtomicBool, limit: Duration) {
     }
 }
 
-pub fn forced_lang(s: &Settings) -> Option<&'static str> {
-    use crate::settings::HeardLang::*;
-    match s.listen_lang {
-        Auto => None,
-        En => Some("en"),
-        Ru => Some("ru"),
-        Fr => Some("fr"),
+/// Devine la langue de chaque phrase parmi celles qu'on attend.
+pub struct Heard {
+    langs: Vec<Lang>,
+    last: &'static str,
+}
+
+impl Heard {
+    pub fn new(s: &Settings) -> Self {
+        Self { langs: s.listen_langs.clone(), last: s.listen_langs.first().map_or("fr", |l| l.code()) }
+    }
+
+    /// Une seule langue attendue : c'est elle. « No. » ne dit rien : la même
+    /// que la phrase d'avant.
+    fn guess(&mut self, text: &str) -> &'static str {
+        if self.langs.len() > 1 {
+            self.last = detect(text, &self.langs).unwrap_or(self.last);
+        }
+        self.last
     }
 }
 
@@ -201,11 +212,7 @@ impl Engine {
         }
         self.require(&[reg::tts_key(lang, voice)])?;
         let synth = self.models.preview(lang, voice)?;
-        let text = match lang {
-            Lang::En => "Hi, nice to meet you. This is what I sound like.",
-            Lang::Ru => "Здравствуйте, приятно познакомиться. Вот так я звучу.",
-        };
-        let audio = synth.say(text, voice, speed)?;
+        let audio = synth.say(lang.get().sample, voice, speed)?;
         let speaker = self.audio.open_speaker(synth.sample_rate())?;
         *self.sample.lock() = Some(speaker.clone());
         speaker.play(&audio, synth.sample_rate())
@@ -384,7 +391,7 @@ impl Engine {
         let (trad_tx, trad_rx) = unbounded::<Segment>();
         let voices = m.embedder.zip(tracker);
         let mut stt = m.stt;
-        let (translators, forced, emit) = (m.translators, forced_lang(s), self.emit.clone());
+        let (translators, mut heard, emit) = (m.translators, Heard::new(s), self.emit.clone());
         let threads = vec![
             segment_thread(segmenter, frame_rx, stt_tx, stop.clone(), self.listen_meter.clone())?,
             worker("ecoute-reconnaissance", stt_rx, stop.clone(), move |item| {
@@ -394,7 +401,7 @@ impl Engine {
                 Ok(())
             })?,
             worker("ecoute-traduction", trad_rx, stop.clone(), move |mut seg| {
-                if subtitle(&translators, forced, &mut seg)? {
+                if subtitle(&translators, &mut heard, &mut seg)? {
                     emit(Event::Line { scope: Scope::Listen, line: seg.line() });
                 }
                 Ok(())
@@ -459,6 +466,18 @@ mod tests {
             quiet.store(false, Ordering::Relaxed);
         });
         assert!((80..400).contains(&wait(&speaking, false, 5000)));
+    }
+
+    #[test]
+    fn a_short_word_keeps_the_language_of_the_conversation() {
+        let mut heard = Heard::new(&Settings { listen_langs: vec![Lang::En, Lang::It], ..Default::default() });
+        assert_eq!(heard.guess("No."), "en");
+        assert_eq!(heard.guess("Non lo so, vediamo domani."), "it");
+        assert_eq!(heard.guess("No."), "it");
+        let mut only = Heard::new(&Settings { listen_langs: vec![Lang::De], ..Default::default() });
+        assert_eq!(only.guess("Oui, bien sûr."), "de");
+        let mut none = Heard::new(&Settings { listen_langs: vec![], ..Default::default() });
+        assert_eq!(none.guess("Hello there."), "fr");
     }
 
     #[test]

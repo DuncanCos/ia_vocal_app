@@ -5,13 +5,9 @@ use std::path::Path;
 
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
+use serde_json::{json, Map, Value};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Lang {
-    En,
-    Ru,
-}
+pub use crate::langs::Lang;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -31,22 +27,16 @@ pub enum VadModel {
     Ten,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum HeardLang {
-    Auto,
-    En,
-    Ru,
-    /// Transcription seule.
-    Fr,
-}
-
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
     // --- ma voix ---
     pub lang: Lang,
     pub voice_en: String,
+    pub voice_es: String,
+    pub voice_de: String,
+    pub voice_it: String,
+    pub voice_pt: String,
     pub voice_ru: String,
     pub speed: f32,
     pub stt: SttBackend,
@@ -67,7 +57,8 @@ pub struct Settings {
     // --- écoute ---
     /// Programme écouté (« Discord.exe ») ; vide = tout le PC sauf IA Vocal.
     pub listen_target: String,
-    pub listen_lang: HeardLang,
+    /// Langues qu'on peut entendre ; aucune : on écoute du français, sans traduire.
+    pub listen_langs: Vec<Lang>,
     pub listen_silence_ms: u32,
     pub overlay: bool,
     /// Sous-titres flottants en haut de l'écran plutôt qu'en bas.
@@ -88,6 +79,10 @@ impl Default for Settings {
         Self {
             lang: Lang::En,
             voice_en: if PHONE { "inflect" } else { "af_heart" }.into(),
+            voice_es: "claude".into(),
+            voice_de: "thorsten".into(),
+            voice_it: "paola".into(),
+            voice_pt: "faber".into(),
             voice_ru: "denis".into(),
             speed: 1.0,
             stt: SttBackend::Parakeet,
@@ -101,7 +96,7 @@ impl Default for Settings {
             input_device: String::new(),
             output_device: String::new(),
             listen_target: String::new(),
-            listen_lang: if PHONE { HeardLang::En } else { HeardLang::Auto },
+            listen_langs: if PHONE { vec![Lang::En] } else { vec![Lang::En, Lang::Ru] },
             listen_silence_ms: 500,
             overlay: true,
             overlay_top: false,
@@ -113,11 +108,27 @@ impl Default for Settings {
     }
 }
 
+/// Réglages d'avant la 0.4 : une seule langue entendue, ou « auto ».
+pub fn migrate(values: &mut Map<String, Value>) {
+    if let Some(old) = values.remove("listen_lang") {
+        let langs = match old.as_str() {
+            Some("auto") => json!(["en", "ru"]),
+            Some("fr") => json!([]),
+            _ => json!([old]),
+        };
+        values.entry("listen_langs").or_insert(langs);
+    }
+}
+
 impl Settings {
     /// Fichier absent ou illisible : réglages par défaut (jamais d'erreur).
     pub fn load(path: &Path) -> Self {
         match std::fs::read(path) {
-            Ok(raw) => serde_json::from_slice::<Self>(&raw)
+            Ok(raw) => serde_json::from_slice::<Map<String, Value>>(&raw)
+                .and_then(|mut values| {
+                    migrate(&mut values);
+                    serde_json::from_value::<Self>(Value::Object(values))
+                })
                 .unwrap_or_else(|e| {
                     log::warn!("réglages illisibles ({}) : {e}", path.display());
                     Self::default()
@@ -140,6 +151,8 @@ impl Settings {
         self.listen_silence_ms = self.listen_silence_ms.clamp(100, 2000);
         self.overlay_margin = self.overlay_margin.min(80);
         self.overlay_size = self.overlay_size.clamp(60, 200);
+        self.listen_langs.sort();
+        self.listen_langs.dedup();
         self
     }
 
@@ -151,7 +164,7 @@ impl Settings {
             (s.stt, vad, voice, s.monitor, s.input_device.clone(), s.output_device.clone())
         };
         let listen = |s: &Self| {
-            (s.listen_target.clone(), s.listen_lang, s.listen_silence_ms, s.voices, s.denoise, PHONE && s.ptt)
+            (s.listen_target.clone(), s.listen_langs.clone(), s.listen_silence_ms, s.voices, s.denoise, PHONE && s.ptt)
         };
         (mic(self) != mic(old), listen(self) != listen(old))
     }
@@ -159,6 +172,10 @@ impl Settings {
     pub fn voice(&self) -> &str {
         match self.lang {
             Lang::En => &self.voice_en,
+            Lang::Es => &self.voice_es,
+            Lang::De => &self.voice_de,
+            Lang::It => &self.voice_it,
+            Lang::Pt => &self.voice_pt,
             Lang::Ru => &self.voice_ru,
         }
     }
@@ -304,6 +321,11 @@ mod tests {
         write_atomic(&path, br#"{"lang":"ru","speed":9,"inconnu":1}"#).unwrap();
         let s = Settings::load(&path);
         assert_eq!((s.lang, s.speed), (Lang::Ru, 1.6));
+        for (old, langs) in [("auto", vec![Lang::En, Lang::Ru]), ("ru", vec![Lang::Ru]), ("fr", vec![])] {
+            write_atomic(&path, format!(r#"{{"listen_lang":"{old}","speed":1.2}}"#).as_bytes()).unwrap();
+            let s = Settings::load(&path);
+            assert_eq!((s.listen_langs, s.speed), (langs, 1.2), "ancien réglage « {old} »");
+        }
         write_atomic(&path, b"pas du json").unwrap();
         assert_eq!(Settings::load(&path), Settings::default());
         s.save(&path).unwrap();

@@ -1,15 +1,17 @@
 // Commandes et événements du programme (src-tauri/src/commands.rs, state.rs).
 import { invoke as tauriInvoke, isTauri } from "@tauri-apps/api/core";
 import { listen as tauriListen } from "@tauri-apps/api/event";
+import type { Lang } from "./langs";
 import { mock } from "./mock";
 
 export type Scope = "mic" | "listen";
-export type Lang = "en" | "ru";
+export type { Lang };
 
-export interface Settings {
+/** Une voix par langue : `voice_en`, `voice_es`… */
+type VoiceSettings = { [L in Lang as `voice_${L}`]: string };
+
+export interface Settings extends VoiceSettings {
   lang: Lang;
-  voice_en: string;
-  voice_ru: string;
   speed: number;
   stt: "parakeet" | "nemotron" | "canary";
   vad: "silero" | "ten";
@@ -22,7 +24,8 @@ export interface Settings {
   input_device: string;
   output_device: string;
   listen_target: string;
-  listen_lang: "auto" | "en" | "ru" | "fr";
+  /** Langues qu'on peut entendre ; aucune : du français, sans traduire. */
+  listen_langs: Lang[];
   listen_silence_ms: number;
   overlay: boolean;
   overlay_top: boolean;
@@ -102,7 +105,9 @@ export interface Snapshot {
   phases: Phases;
   models: ModelInfo[];
   lines: Entry[];
-  voices: [Voice[], Voice[]];
+  voices: Record<Lang, Voice[]>;
+  /** Traduction qui sert à entendre chaque langue. */
+  heard_models: Record<Lang, string>;
   platform: string;
   version: string;
 }

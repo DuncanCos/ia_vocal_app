@@ -5,7 +5,8 @@ use std::sync::Arc;
 
 use ia_vocal_core::pipeline::Scope;
 use ia_vocal_core::registry::voices;
-use ia_vocal_core::settings::{HeardLang, Lang, SttBackend};
+use ia_vocal_core::langs::{Lang, LANGUAGES};
+use ia_vocal_core::settings::SttBackend;
 use tauri::menu::{CheckMenuItem, IsMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, Wry};
@@ -75,6 +76,13 @@ fn set(key: &str, value: impl serde::Serialize) -> String {
     format!("set:{key}={}", serde_json::json!(value))
 }
 
+fn heard_names(langs: &[Lang]) -> String {
+    match langs {
+        [] => "français, sans traduire".into(),
+        _ => langs.iter().map(|l| l.get().name).collect::<Vec<_>>().join(", "),
+    }
+}
+
 fn menu(h: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let app = h.state::<Arc<App>>();
     let (view, phases) = (app.view(), app.phases());
@@ -87,10 +95,19 @@ fn menu(h: &AppHandle) -> tauri::Result<Menu<Wry>> {
         let on = view.preset.as_ref() == Some(&p.name);
         (p.name.clone(), format!("preset:{}", p.name), on)
     });
-    let langs = [("anglais", Lang::En), ("russe", Lang::Ru)];
-    let voice_key = if s.lang == Lang::En { "voice_en" } else { "voice_ru" };
+    let langs = LANGUAGES.iter().map(|l| (l.name.to_string(), set("lang", l.lang), s.lang == l.lang));
+    let voice_key = format!("voice_{}", s.lang.code());
     let stt = [("Précise", SttBackend::Parakeet), ("Rapide", SttBackend::Nemotron), ("Légère", SttBackend::Canary)];
-    let heard = [("auto", HeardLang::Auto), ("anglais", HeardLang::En), ("russe", HeardLang::Ru), ("français", HeardLang::Fr)];
+    // Plusieurs à la fois : chaque ligne ajoute ou retire une langue.
+    let heard = Submenu::new(h, format!("Langues entendues : {}", heard_names(&s.listen_langs)), true)?;
+    for l in LANGUAGES {
+        let on = s.listen_langs.contains(&l.lang);
+        let mut next: Vec<Lang> = s.listen_langs.iter().copied().filter(|x| *x != l.lang).collect();
+        if !on {
+            next.push(l.lang);
+        }
+        heard.append(&check(set("listen_langs", next), l.name, on)?)?;
+    }
 
     let mut apps = vec![("tout le PC".to_string(), "app:0:".to_string(), s.listen_target.is_empty())];
     if !s.listen_target.is_empty() {
@@ -108,22 +125,18 @@ fn menu(h: &AppHandle) -> tauri::Result<Menu<Wry>> {
         Box::new(choices(h, "Préréglage", presets.collect())?),
         Box::new(line()?),
         Box::new(check("toggle:mic".into(), "Traduire ma voix", phases.mic.kind == Kind::Running)?),
-        Box::new(choices(h, "Langue de sortie", langs.map(|(l, v)| (l.into(), set("lang", v), s.lang == v)).into())?),
+        Box::new(choices(h, "Langue de sortie", langs.collect())?),
         Box::new(choices(
             h,
             "Voix",
-            voices(s.lang).into_iter().map(|v| (v.label, set(voice_key, v.id), s.voice() == v.id)).collect(),
+            voices(s.lang).into_iter().map(|v| (v.label, set(&voice_key, v.id), s.voice() == v.id)).collect(),
         )?),
         Box::new(choices(h, "Reconnaissance", stt.map(|(l, v)| (l.into(), set("stt", v), s.stt == v)).into())?),
         Box::new(check(set("ptt", !s.ptt), "Touche pour parler", s.ptt)?),
         Box::new(line()?),
         Box::new(check("toggle:listen".into(), "Écouter (sous-titres)", phases.listen.kind == Kind::Running)?),
         Box::new(choices(h, "Application écoutée", apps)?),
-        Box::new(choices(
-            h,
-            "Langue entendue",
-            heard.map(|(l, v)| (l.into(), set("listen_lang", v), s.listen_lang == v)).into(),
-        )?),
+        Box::new(heard),
         Box::new(check(set("overlay", !s.overlay), "Sous-titres flottants", s.overlay)?),
         Box::new(check(set("voices", !s.voices), "Une couleur par voix", s.voices)?),
         Box::new(check(set("denoise", !s.denoise), "Atténuer la musique de fond", s.denoise)?),
@@ -168,5 +181,7 @@ mod tests {
     fn action_ids() {
         assert_eq!(set("lang", Lang::Ru), "set:lang=\"ru\"");
         assert_eq!(set("ptt", true), "set:ptt=true");
+        assert_eq!(set("listen_langs", [Lang::En, Lang::Es]), "set:listen_langs=[\"en\",\"es\"]");
+        assert_eq!(heard_names(&[Lang::En, Lang::It]), "anglais, italien");
     }
 }

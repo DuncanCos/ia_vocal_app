@@ -1,4 +1,4 @@
-//! Synthèse vocale : Kokoro ou Inflect (anglais), Piper (russe). Chaque phrase
+//! Synthèse vocale : Kokoro ou Inflect (anglais), Piper (autres langues). Chaque phrase
 //! part à la lecture dès qu'elle est prête.
 
 use std::path::Path;
@@ -38,8 +38,8 @@ fn first_onnx(dir: &Path) -> Result<String> {
 }
 
 impl Synthesizer {
-    /// `key` : clé du catalogue (« kokoro », « inflect », « denis »…).
-    pub fn load(key: &str, dir: &Path, british: bool, threads: i32) -> Result<Self> {
+    /// `key` : clé du catalogue (« kokoro », « inflect », « denis »…) ; `hello` : phrase de chauffe.
+    pub fn load(key: &str, dir: &Path, british: bool, hello: &str, threads: i32) -> Result<Self> {
         ensure!(dir.exists(), "modèle introuvable : {}", dir.display());
         let file = |name: &str| Some(dir.join(name).to_string_lossy().into_owned());
         let kokoro = key == "kokoro";
@@ -66,7 +66,6 @@ impl Synthesizer {
         let config = OfflineTtsConfig { model, max_num_sentences: 1, ..Default::default() };
         let tts = OfflineTts::create(&config).context("chargement de la synthèse vocale")?;
         let s = Self { tts, kokoro };
-        let hello = if kokoro || key == "inflect" { "Hello, this is a warm up." } else { "Привет." };
         s.say(hello, "", 1.0)?;
         Ok(s)
     }

@@ -11,16 +11,17 @@ use parking_lot::Mutex;
 
 use crate::denoise::Denoiser;
 use crate::registry as reg;
-use crate::settings::{Lang, Settings, SttBackend, Threads};
+use crate::langs::{Lang, Route};
+use crate::settings::{Settings, SttBackend, Threads};
 use crate::stt::{SttSession, Transcriber};
-use crate::translation::Translator;
+use crate::translation::{Translation, Translator};
 use crate::tts::{is_british, Synthesizer};
 use crate::voices::SpeakerEmbedder;
 
 /// Modèles d'un même type : chaque usage retient une clé, et un modèle que
 /// plus aucun usage ne retient est libéré avant d'en charger un autre.
 struct Cache<T> {
-    uses: HashMap<&'static str, String>,
+    uses: HashMap<String, String>,
     loaded: HashMap<String, Arc<T>>,
 }
 
@@ -31,8 +32,8 @@ impl<T> Default for Cache<T> {
 }
 
 impl<T> Cache<T> {
-    fn get(&mut self, usage: &'static str, key: String, load: impl FnOnce() -> Result<T>) -> Result<Arc<T>> {
-        self.uses.insert(usage, key.clone());
+    fn get(&mut self, usage: &str, key: String, load: impl FnOnce() -> Result<T>) -> Result<Arc<T>> {
+        self.uses.insert(usage.into(), key.clone());
         let uses = &self.uses;
         self.loaded.retain(|k, _| uses.values().any(|u| u == k));
         if let Some(model) = self.loaded.get(&key) {
@@ -64,14 +65,14 @@ pub struct Models {
 pub struct MicModels {
     pub stt: SttSession,
     pub live: bool,
-    pub translator: Arc<Mutex<Translator>>,
+    pub translator: Translation,
     pub synth: Arc<Synthesizer>,
 }
 
 pub struct ListenModels {
     pub stt: SttSession,
     /// (langue entendue, traducteur vers le français)
-    pub translators: Vec<(&'static str, Arc<Mutex<Translator>>)>,
+    pub translators: Vec<(&'static str, Translation)>,
     pub embedder: Option<Arc<SpeakerEmbedder>>,
     pub denoiser: Option<Arc<Denoiser>>,
 }
@@ -116,24 +117,26 @@ impl Models {
         trim_memory();
     }
 
-    fn stt(&self, l: &mut Loaded, usage: &'static str, backend: SttBackend) -> Result<Arc<Transcriber>> {
+    fn stt(&self, l: &mut Loaded, usage: &str, backend: SttBackend) -> Result<Arc<Transcriber>> {
         let key = reg::stt_key(backend);
         l.stt.get(usage, key.into(), || Transcriber::load(backend, &reg::path(&self.dir, key), self.threads.stt))
     }
 
-    fn translator(&self, l: &mut Loaded, usage: &'static str, key: &str) -> Result<Arc<Mutex<Translator>>> {
-        l.translation.get(usage, key.into(), || {
-            let mut t = Translator::load(&reg::path(&self.dir, key), self.threads.translation, MAX_TOKENS)?;
+    fn translation(&self, l: &mut Loaded, usage: &str, route: Route, to: Option<Lang>) -> Result<Translation> {
+        let model = l.translation.get(usage, route.model.into(), || {
+            let mut t = Translator::load(&reg::path(&self.dir, route.model), self.threads.translation, MAX_TOKENS)?;
             t.warmup()?;
             Ok(Mutex::new(t))
-        })
+        })?;
+        let (code, phrases) = to.map_or(("fr", &[][..]), |lang| (lang.code(), lang.get().phrases));
+        Ok(Translation { model, tag: route.tag, to: code, phrases })
     }
 
-    fn synth(&self, l: &mut Loaded, usage: &'static str, lang: Lang, voice: &str) -> Result<Arc<Synthesizer>> {
+    fn synth(&self, l: &mut Loaded, usage: &str, lang: Lang, voice: &str) -> Result<Arc<Synthesizer>> {
         let key = reg::tts_key(lang, voice);
         let british = key == "kokoro" && is_british(voice);
         let name = if british { format!("{key} (britannique)") } else { key.to_string() };
-        l.tts.get(usage, name, || Synthesizer::load(key, &reg::path(&self.dir, key), british, self.threads.tts))
+        l.tts.get(usage, name, || Synthesizer::load(key, &reg::path(&self.dir, key), british, lang.get().sample, self.threads.tts))
     }
 
     /// Voix à faire entendre. Reste en mémoire seulement si elle sert ailleurs.
@@ -156,7 +159,7 @@ impl Models {
             }
         };
         status("Chargement : traduction…");
-        let translator = self.translator(&mut l, "mic", reg::mic_translation(s.lang))?;
+        let translator = self.translation(&mut l, "mic", s.lang.get().to, Some(s.lang))?;
         status("Chargement : synthèse vocale…");
         let synth = self.synth(&mut l, "mic", s.lang, s.voice())?;
         trim_memory();
@@ -170,8 +173,11 @@ impl Models {
         let stt = SttSession::new(self.stt(&mut l, "ecoute", SttBackend::Parakeet)?, None);
         status("Chargement : traduction…");
         let mut translators = Vec::new();
-        for (lang, key) in reg::listen_translations(s.listen_lang) {
-            translators.push((*lang, self.translator(&mut l, if *lang == "en" { "ecoute-en" } else { "ecoute-ru" }, key)?));
+        let usage = |lang: &Lang| format!("ecoute-{}", lang.code());
+        let wanted: Vec<String> = s.listen_langs.iter().map(usage).collect();
+        l.translation.uses.retain(|u, _| !u.starts_with("ecoute-") || wanted.contains(u));
+        for lang in &s.listen_langs {
+            translators.push((lang.code(), self.translation(&mut l, &usage(lang), lang.get().from, None)?));
         }
         let path = |key: &str| reg::path(&self.dir, key);
         let embedder = match s.voices {
