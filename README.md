@@ -19,11 +19,11 @@ Au premier lancement, l'application propose un préréglage et télécharge ses 
 
 | Préréglage | À télécharger | Mémoire | Attente avant le son | Mots mal reconnus |
 |---|---|---|---|---|
-| Équilibré | 940 Mo | 1,45 Go | 0,52 s | 4,0 % |
-| Réactif | 1,1 Go | 1,9 Go | 0,25 s | 5,5 % |
-| Léger | 300 Mo | 0,66 Go | 0,33 s | 5,5 % |
+| Équilibré | 910 Mo | 1,3 Go | 0,42 s | 3,4 % |
+| Réactif | 1,1 Go | 1,9 Go | 0,19 s | 7,8 % |
+| Léger | 300 Mo | 0,6 Go | 0,24 s | 5,2 % |
 
-(23 phrases de synthèse, Ryzen 5 7640U ; mémoire du moteur seul, la fenêtre ajoute environ 0,1 Go.) L'écoute ajoute Parakeet et ses traductions, 740 Mo au plus. « Stockage », dans les réglages, montre tout ce qui existe : on télécharge ou supprime ce qu'on veut. Dans Discord, choisis ensuite le micro « IA Vocal (micro virtuel) », ou « CABLE Output » sous Windows.
+(20 phrases courantes de synthèse, Ryzen 5 7640U ; mémoire du moteur seul, la fenêtre ajoute environ 0,1 Go.) L'écoute en anglais ajoute environ 150 Mo avec « Équilibré » ; écouter plusieurs langues à la fois, ou du russe, demande aussi Parakeet (488 Mo). « Stockage », dans les réglages, montre tout ce qui existe : on télécharge ou supprime ce qu'on veut. Dans Discord, choisis ensuite le micro « IA Vocal (micro virtuel) », ou « CABLE Output » sous Windows.
 
 Touche pour parler, sous Linux : lire une touche en arrière-plan demande d'être dans le groupe `input` (`sudo usermod -aG input $USER`, puis rouvrir la session).
 

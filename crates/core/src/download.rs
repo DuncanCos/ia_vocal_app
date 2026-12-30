@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use anyhow::{bail, ensure, Context, Result};
 use sha2::{Digest, Sha256};
 
-use crate::registry::Model;
+use crate::registry::{Model, RETIRED};
 
 /// Avancement : octets reçus, octets attendus (0 = inconnu), extraction en cours.
 pub type Progress<'a> = &'a mut dyn FnMut(u64, u64, bool);
@@ -69,6 +69,12 @@ pub fn install(model: &Model, models: &Path, cancelled: &dyn Fn() -> bool, progr
     fs::rename(tmp.join(name), &target)?;
     fs::remove_dir_all(&tmp)?;
     fs::remove_file(&part)?;
+    for (_, old) in RETIRED.iter().filter(|(key, _)| *key == model.key) {
+        let old = models.join(old);
+        if old.is_dir() {
+            fs::remove_dir_all(&old)?;
+        }
+    }
     Ok(())
 }
 

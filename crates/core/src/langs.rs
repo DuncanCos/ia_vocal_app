@@ -127,15 +127,11 @@ pub const LANGUAGES: &[Language] = &[
         lang: Lang::Ru,
         code: "ru",
         name: "russe",
-        to: only("fr-ru"),
+        to: Route { model: "fr-ru", tag: Some(">>rus<<") },
         from: only("ru-fr"),
         voices: &[("denis", "homme"), ("irina", "femme"), ("dmitri", "homme"), ("ruslan", "homme")],
         sample: "Здравствуйте, приятно познакомиться. Вот так я звучу.",
-        phrases: &[
-            ("l'addition s'il vous plaît", "Счёт, пожалуйста."),
-            ("à tes souhaits", "Будьте здоровы!"),
-            ("à vos souhaits", "Будьте здоровы!"),
-        ],
+        phrases: &[("non", "Нет."), ("vous prenez la carte", "Вы принимаете карты?")],
     },
 ];
 

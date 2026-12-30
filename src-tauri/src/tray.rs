@@ -97,7 +97,12 @@ fn menu(h: &AppHandle) -> tauri::Result<Menu<Wry>> {
     });
     let langs = LANGUAGES.iter().map(|l| (l.name.to_string(), set("lang", l.lang), s.lang == l.lang));
     let voice_key = format!("voice_{}", s.lang.code());
-    let stt = [("Précise", SttBackend::Parakeet), ("Rapide", SttBackend::Nemotron), ("Légère", SttBackend::Canary)];
+    let stt = [
+        ("Précise", SttBackend::Parakeet),
+        ("Attentive", SttBackend::Cohere),
+        ("Rapide", SttBackend::Nemotron),
+        ("Légère", SttBackend::Canary),
+    ];
     // Plusieurs à la fois : chaque ligne ajoute ou retire une langue.
     let heard = Submenu::new(h, format!("Langues entendues : {}", heard_names(&s.listen_langs)), true)?;
     for l in LANGUAGES {

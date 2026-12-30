@@ -9,26 +9,27 @@ const active = query.has("actif") || location.hash === "#overlay";
 
 let settings: Settings = {
   lang: (query.get("langue") ?? "en") as Settings["lang"],
-  voice_en: "af_heart", voice_es: "claude", voice_de: "thorsten", voice_it: "paola", voice_pt: "faber", voice_ru: "denis", speed: 1, stt: "parakeet", vad: "silero", threshold: 0.5,
+  voice_en: "af_heart", voice_es: "claude", voice_de: "thorsten", voice_it: "paola", voice_pt: "faber", voice_ru: "denis", speed: 1, stt: "cohere", vad: "silero", threshold: 0.5,
   silence_ms: 300, ptt: query.has("ptt"), ptt_key: "f8", catch_up: true, monitor: false, input_device: "", output_device: "",
   listen_target: "Discord", listen_langs: ["en", "ru"], listen_silence_ms: 500, overlay: true, overlay_top: false,
   overlay_margin: 8, overlay_size: 100, voices: true, denoise: true,
 };
 const PRESETS = {
-  "Équilibré": ["silero", "parakeet", "fr-en", "kokoro"], "Réactif": ["ten", "nemotron", "parakeet", "fr-en", "inflect"],
-  "Léger": ["silero", "canary", "fr-en", "inflect"], "Soirée jeu": ["silero", "parakeet", "fr-en", "kokoro"],
+  "Équilibré": ["silero", "cohere", "fr-en", "kokoro"], "Réactif": ["ten", "nemotron", "parakeet", "fr-en", "inflect"],
+  "Léger": ["silero", "canary", "fr-en", "inflect"], "Soirée jeu": ["silero", "cohere", "fr-en", "kokoro"],
 };
 const view = (): View => ({
   settings, preset: settings.stt === "canary" ? "Léger" : settings.stt === "nemotron" ? "Réactif" : "Équilibré",
   needed_mic: PRESETS[settings.stt === "canary" ? "Léger" : settings.stt === "nemotron" ? "Réactif" : "Équilibré"], preset_models: PRESETS,
-  needed_listen: ["silero", "parakeet", "en-fr", "ru-fr", "titanet", "dpdfnet"],
+  needed_listen: ["silero", "cohere", "en-fr", "ru-fr", "titanet", "dpdfnet"],
 });
 const model = (key: string, group: string, title: string, label: string, about: string, mo: number, license = "Apache-2.0"): ModelInfo =>
-  ({ key, label, title, group, about, size: mo * 1e6, license, installed: !empty && !["nemotron", "canary", "inflect", "ten", "claude", "davefx", "romanes", "de-fr"].includes(key), disk: mo * 1.3e6 });
+  ({ key, label, title, group, about, size: mo * 1e6, license, installed: !empty && !["nemotron", "canary", "parakeet", "inflect", "ten", "claude", "davefx", "romanes", "de-fr"].includes(key), disk: mo * 1.3e6 });
 const [STT, VOICE, TRAD, TOOLS] = ["Comprendre la parole", "Voix", "Traduire", "Outils"];
 const models = [
-  model("parakeet", STT, "Reconnaissance précise", "Parakeet", "La plus juste. Les sous-titres s'en servent toujours.", 488, "CC-BY-4.0"),
+  model("parakeet", STT, "Reconnaissance précise", "Parakeet", "Devine la langue : les sous-titres s'en servent pour plusieurs langues à la fois, et pour le russe.", 488, "CC-BY-4.0"),
   model("nemotron", STT, "Reconnaissance rapide", "Nemotron", "Écrit pendant que tu parles. Demande aussi la précise.", 475, "NVIDIA Open Model License"),
+  model("cohere", STT, "Reconnaissance attentive", "Cohere Nano", "La plus juste, même quand tu articules peu ou qu'il y a du bruit.", 454),
   model("canary", STT, "Reconnaissance légère", "Canary", "Moitié moins de mémoire, un peu moins juste.", 154, "CC-BY-4.0"),
   model("kokoro", VOICE, "28 voix anglaises", "Kokoro", "Femmes et hommes, accents américain et britannique.", 350),
   model("inflect", VOICE, "Voix anglaise rapide", "Inflect", "Une voix d'homme, trois fois plus rapide que les autres.", 43),
@@ -106,7 +107,7 @@ export const mock = {
       case "download":
         return emit("download", { active: true, key: (args.keys as string[])[0], label: "Parakeet", queue: ["inflect"], done: 312e6, total: 940e6, unpacking: false, error: null });
       case "apply_preset":
-        settings = { ...settings, stt: args.name === "Léger" ? "canary" : args.name === "Réactif" ? "nemotron" : "parakeet" };
+        settings = { ...settings, stt: args.name === "Léger" ? "canary" : args.name === "Réactif" ? "nemotron" : "cohere" };
         return emit("settings", view());
       default: return undefined;
     }

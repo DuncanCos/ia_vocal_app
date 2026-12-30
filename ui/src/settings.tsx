@@ -188,6 +188,15 @@ function Quality({ s, set, data, phone, fail }: Props) {
       <Slider value={s.listen_silence_ms} min={200} max={1500} step={50} format={seconds} onChange={(listen_silence_ms) => set({ listen_silence_ms })} />
     </Field>
   );
+  const ear = (
+    <Field label={phone ? "Ce qu'on dit" : "Comprendre ce que je dis"} hint={data.models.find((m) => m.key === s.stt)?.about}>
+      <Select value={s.stt} onChange={(v) => set({ stt: v as Settings["stt"] })}
+        options={(phone ? ["cohere", "parakeet"] : ["cohere", "parakeet", "nemotron", "canary"]).map((key) => {
+          const m = data.models.find((x) => x.key === key);
+          return { value: key, label: `${m?.title ?? key}${m && !m.installed ? `, ${megabytes(m.size)} à télécharger` : ""}` };
+        })} />
+    </Field>
+  );
   if (phone) {
     return (
       <>
@@ -209,6 +218,7 @@ function Quality({ s, set, data, phone, fail }: Props) {
               hint="Pour la personne en face, dans un lieu bruyant. Demande 9 Mo de plus." />
           </Group>
         )}
+        <Group title="Compréhension">{ear}</Group>
       </>
     );
   }
@@ -246,13 +256,7 @@ function Quality({ s, set, data, phone, fail }: Props) {
             hint="Accélère un peu la voix quand plusieurs phrases attendent." />
         </Group>
         <Group title="Moteurs">
-          <Field label="Comprendre ce que je dis" hint={data.models.find((m) => m.key === s.stt)?.about}>
-            <Select value={s.stt} onChange={(v) => set({ stt: v as Settings["stt"] })}
-              options={["parakeet", "nemotron", "canary"].map((key) => {
-                const m = data.models.find((x) => x.key === key);
-                return { value: key, label: `${m?.title ?? key}${m && !m.installed ? `, ${megabytes(m.size)} à télécharger` : ""}` };
-              })} />
-          </Field>
+          {ear}
           <Field label="Repérer quand je parle" hint={s.ptt && "Ne sert pas quand tu tiens une touche."}>
             <Select value={s.vad} onChange={(v) => set({ vad: v as Settings["vad"] })}
               options={[{ value: "silero", label: "Fiable" }, { value: "ten", label: "Plus réactif" }]} />

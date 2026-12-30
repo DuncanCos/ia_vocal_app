@@ -13,7 +13,7 @@ use crate::denoise::Denoiser;
 use crate::registry as reg;
 use crate::langs::{Lang, Route};
 use crate::settings::{Settings, SttBackend, Threads};
-use crate::stt::{SttSession, Transcriber};
+use crate::stt::{SttSession, Transcriber, SPOKEN};
 use crate::translation::{Translation, Translator};
 use crate::tts::{is_british, Synthesizer};
 use crate::voices::SpeakerEmbedder;
@@ -150,7 +150,7 @@ impl Models {
     pub fn mic(&self, s: &Settings, status: &dyn Fn(&str)) -> Result<MicModels> {
         let mut l = self.loaded.lock();
         status("Chargement : reconnaissance vocale…");
-        let main = self.stt(&mut l, "mic", s.stt)?;
+        let main = self.stt(&mut l, "mic", s.mic_stt())?;
         let fallback = match s.stt {
             SttBackend::Nemotron => Some(self.stt(&mut l, "mic-court", SttBackend::Parakeet)?),
             _ => {
@@ -163,14 +163,14 @@ impl Models {
         status("Chargement : synthèse vocale…");
         let synth = self.synth(&mut l, "mic", s.lang, s.voice())?;
         trim_memory();
-        Ok(MicModels { live: main.streaming(), stt: SttSession::new(main, fallback), translator, synth })
+        Ok(MicModels { live: main.streaming(), stt: SttSession::new(main, fallback, SPOKEN), translator, synth })
     }
 
     pub fn listen(&self, s: &Settings, status: &dyn Fn(&str)) -> Result<ListenModels> {
         let mut l = self.loaded.lock();
         status("Chargement : reconnaissance vocale…");
-        // Toujours Parakeet : c'est lui qui détecte la langue entendue.
-        let stt = SttSession::new(self.stt(&mut l, "ecoute", SttBackend::Parakeet)?, None);
+        let (backend, spoken) = s.listen_stt();
+        let stt = SttSession::new(self.stt(&mut l, "ecoute", backend)?, None, spoken);
         status("Chargement : traduction…");
         let mut translators = Vec::new();
         let usage = |lang: &Lang| format!("ecoute-{}", lang.code());

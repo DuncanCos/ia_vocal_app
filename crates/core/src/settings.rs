@@ -12,12 +12,14 @@ pub use crate::langs::Lang;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum SttBackend {
-    /// Parakeet TDT 0.6B v3 : défaut, détecte la langue seul.
+    /// Parakeet TDT 0.6B v3 : détecte la langue seul.
     Parakeet,
     /// Nemotron 3.5 streaming : transcrit pendant qu'on parle.
     Nemotron,
     /// Canary 180M flash : plus léger, langue imposée.
     Canary,
+    /// Cohere Transcribe 2.0 Nano : défaut, le plus juste ; langue imposée, pas de russe.
+    Cohere,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -85,7 +87,7 @@ impl Default for Settings {
             voice_pt: "faber".into(),
             voice_ru: "denis".into(),
             speed: 1.0,
-            stt: SttBackend::Parakeet,
+            stt: SttBackend::Cohere,
             vad: VadModel::Silero,
             threshold: 0.5,
             silence_ms: if PHONE { 500 } else { 300 },
@@ -96,7 +98,7 @@ impl Default for Settings {
             input_device: String::new(),
             output_device: String::new(),
             listen_target: String::new(),
-            listen_langs: if PHONE { vec![Lang::En] } else { vec![Lang::En, Lang::Ru] },
+            listen_langs: vec![Lang::En],
             listen_silence_ms: 500,
             overlay: true,
             overlay_top: false,
@@ -161,12 +163,36 @@ impl Settings {
         let mic = |s: &Self| {
             let vad = (s.vad, s.threshold.to_bits(), s.silence_ms, s.ptt, s.ptt_key.clone());
             let voice = (s.lang, s.voice().to_string(), s.speed.to_bits(), s.catch_up);
-            (s.stt, vad, voice, s.monitor, s.input_device.clone(), s.output_device.clone())
+            (s.mic_stt(), vad, voice, s.monitor, s.input_device.clone(), s.output_device.clone())
         };
         let listen = |s: &Self| {
-            (s.listen_target.clone(), s.listen_langs.clone(), s.listen_silence_ms, s.voices, s.denoise, PHONE && s.ptt)
+            (s.listen_target.clone(), s.listen_langs.clone(), s.listen_silence_ms, s.voices, s.denoise, PHONE && s.ptt, s.listen_stt())
         };
         (mic(self) != mic(old), listen(self) != listen(old))
+    }
+
+    /// Reconnaissance de ma voix. Sur téléphone, face à un russophone, Parakeet sert aux
+    /// deux : la mémoire ne suffirait pas pour Cohere en plus.
+    pub fn mic_stt(&self) -> SttBackend {
+        self.mic_stt_on(PHONE)
+    }
+
+    fn mic_stt_on(&self, phone: bool) -> SttBackend {
+        match self.stt {
+            SttBackend::Cohere if phone && self.lang == Lang::Ru => SttBackend::Parakeet,
+            stt => stt,
+        }
+    }
+
+    /// Reconnaissance de l'écoute et langue parlée. Cohere quand on sait d'avance ce
+    /// qu'on va entendre ; sinon Parakeet, qui devine la langue et connaît le russe.
+    pub fn listen_stt(&self) -> (SttBackend, &'static str) {
+        match self.listen_langs[..] {
+            _ if self.stt != SttBackend::Cohere => (SttBackend::Parakeet, "fr"),
+            [] => (SttBackend::Cohere, "fr"),
+            [lang] if lang != Lang::Ru => (SttBackend::Cohere, lang.code()),
+            _ => (SttBackend::Parakeet, "fr"),
+        }
     }
 
     pub fn voice(&self) -> &str {
@@ -311,6 +337,20 @@ mod tests {
         assert_eq!(with(|s| s.overlay_margin = 20), (false, false));
         assert_eq!(with(|s| s.speed = 1.2), (true, false));
         assert_eq!(with(|s| s.denoise = false), (false, true));
+        assert_eq!(with(|s| s.stt = SttBackend::Canary), (true, true)); // l'écoute repasse à Parakeet
+    }
+
+    #[test]
+    fn listening_uses_the_best_ear_for_the_language() {
+        let ear = |stt, langs: &[Lang]| Settings { stt, listen_langs: langs.to_vec(), ..Default::default() }.listen_stt();
+        assert_eq!(ear(SttBackend::Cohere, &[Lang::De]), (SttBackend::Cohere, "de"));
+        assert_eq!(ear(SttBackend::Cohere, &[]), (SttBackend::Cohere, "fr"));
+        assert_eq!(ear(SttBackend::Cohere, &[Lang::Ru]).0, SttBackend::Parakeet);
+        assert_eq!(ear(SttBackend::Cohere, &[Lang::En, Lang::Es]).0, SttBackend::Parakeet);
+        assert_eq!(ear(SttBackend::Canary, &[Lang::De]).0, SttBackend::Parakeet);
+        let mic = |lang, phone| Settings { lang, ..Default::default() }.mic_stt_on(phone);
+        assert_eq!((mic(Lang::Ru, true), mic(Lang::Ru, false)), (SttBackend::Parakeet, SttBackend::Cohere));
+        assert_eq!(mic(Lang::Es, true), SttBackend::Cohere);
     }
 
     #[test]

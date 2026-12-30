@@ -33,8 +33,11 @@ struct ModelConfig {
     layers: usize,
     heads: usize,
     head_dim: usize,
+    /// Fin de phrase, dans la numérotation de la sortie.
     eos: i64,
     start: i64,
+    /// Fin de phrase à l'entrée, quand chaque côté a son propre vocabulaire.
+    source_eos: Option<i64>,
     max_length: usize,
 }
 
@@ -58,8 +61,10 @@ impl Translator {
         };
         let config: ModelConfig = serde_json::from_slice(&read("config.json")?)?;
         let vocab: HashMap<String, i64> = serde_json::from_slice(&read("vocab.json")?)?;
-        let mut pieces = vec![String::new(); vocab.values().max().map_or(0, |m| *m as usize + 1)];
-        for (piece, id) in &vocab {
+        let split = dir.join("target.json").exists();
+        let target: HashMap<String, i64> = if split { serde_json::from_slice(&read("target.json")?)? } else { vocab.clone() };
+        let mut pieces = vec![String::new(); target.values().max().map_or(0, |m| *m as usize + 1)];
+        for (piece, id) in &target {
             pieces[*id as usize] = piece.clone();
         }
         Ok(Self {
@@ -91,7 +96,7 @@ impl Translator {
             ids.insert(0, *self.vocab.get(tag).with_context(|| format!("le modèle ne connaît pas {tag}"))?);
         }
         ids.truncate(c.max_length - 1);
-        ids.push(c.eos);
+        ids.push(c.source_eos.unwrap_or(c.eos));
         let cross = self
             .encoder
             .run(ort::inputs!["ids" => Tensor::from_array(([1, ids.len()], ids))?])?

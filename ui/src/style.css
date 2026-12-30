@@ -124,7 +124,7 @@ dialog::backdrop { background: rgb(46 6 18 / 0.55); }
 .wide .dialog-body { grid-area: body; padding-left: 0.6rem; }
 .tabs { grid-area: tabs; display: flex; flex-direction: column; gap: 0.25rem; padding: 0.4rem 1.4rem 1.4rem 1.1rem; }
 .tabs button { background: none; border-color: transparent; text-align: left; padding: 0.65rem 1rem; border-radius: 14px; }
-.tabs button:hover:not(:disabled) { background: var(--raised); border-color: transparent; }
+.tabs button:not([aria-current]):hover:not(:disabled) { background: var(--raised); border-color: transparent; }
 .tabs button[aria-current] { background: var(--accent); color: var(--on-accent); font-weight: 500; }
 .more summary { cursor: pointer; font-weight: 500; padding: 0.6rem 0; }
 .more[open] summary { margin-bottom: 1rem; }

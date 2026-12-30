@@ -47,15 +47,15 @@ pub fn builtin() -> Vec<Preset> {
     );
     light.values.insert("voice_en".into(), json!("inflect"));
     vec![
-        make("Équilibré", "Le meilleur choix pour commencer.", "parakeet", "silero", false, 0.5, 300, 500),
+        make("Équilibré", "Le meilleur choix pour commencer.", "cohere", "silero", false, 0.5, 300, 500),
         fast,
         light,
         make("Précis", "Attend que tu aies vraiment fini ta phrase : plus juste, plus lent.",
-            "parakeet", "silero", false, 0.5, 500, 700),
+            "cohere", "silero", false, 0.5, 500, 700),
         make("Environnement bruyant", "Le micro se déclenche moins facilement quand il y a du bruit autour.",
-            "parakeet", "silero", false, 0.7, 400, 500),
+            "cohere", "silero", false, 0.7, 400, 500),
         make("Touche pour parler", "Ne traduit que pendant que tu maintiens une touche.",
-            "parakeet", "silero", true, 0.5, 300, 500),
+            "cohere", "silero", true, 0.5, 300, 500),
     ]
 }
 

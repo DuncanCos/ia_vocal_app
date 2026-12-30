@@ -24,6 +24,9 @@ pub struct Model {
     pub license: &'static str,
 }
 
+/// Anciens dossiers, effacés une fois leur remplaçant installé : (clé, dossier).
+pub const RETIRED: &[(&str, &str)] = &[("fr-ru", "trad/opus-mt-fr-ru"), ("ru-fr", "trad/opus-mt-ru-fr")];
+
 macro_rules! model {
     ($key:literal, $label:literal, $path:literal, $url:literal, $size:literal, $sha:literal, $license:literal) => {
         Model { key: $key, label: $label, path: $path, url: $url, size: $size, sha256: $sha, license: $license }
@@ -37,6 +40,9 @@ pub const MODELS: &[Model] = &[
     model!("nemotron", "Nemotron", "sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11",
         "asr-models/sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11.tar.bz2", 475271763,
         "c6bf5e0df765f9d5b43bc9e0536d4b4b3e7d40bdf5ecf13e45f134c51c05ae3a", "NVIDIA Open Model License"),
+    model!("cohere", "Cohere Nano", "sherpa-onnx-cohere-transcribe-2.0-nano-int8",
+        "https://github.com/DuncanCos/ia_vocal_app/releases/download/models-v4/sherpa-onnx-cohere-transcribe-2.0-nano-int8.tar.bz2", 453552796,
+        "7f22cbcc0d8cd15e62b37e964f7babc1e22e03f1021ea473c55e1fb32c049474", "Apache-2.0"),
     model!("canary", "Canary", "sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8",
         "asr-models/sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8.tar.bz2", 153692328,
         "7a38ed8b13f014ad632b09ff8d22e0c6f1359dd046af9235d281dfae841b9ab9", "CC-BY-4.0"),
@@ -71,12 +77,14 @@ pub const MODELS: &[Model] = &[
         "6b4f0a7bfc957bef26d6ac0703a8fa1ba659c8ab2df8b294f20206551859070c", "CC0"),
     model!("fr-en", "Français → anglais", "trad/opus-mt-fr-en", "", 101511136,
         "419191f19d4d1ae4d640162865945f921f77b85e7f37badfc8c1c8606d597b5c", "Apache-2.0"),
-    model!("fr-ru", "Français → russe", "trad/opus-mt-fr-ru", "", 124612456,
-        "7b644a132f63fd180898fb71f1de4049b374b79a3c39623d631c6a53697decd7", "Apache-2.0"),
+    model!("fr-ru", "Français → russe", "trad/opus-mt-tc-big-fr-zle",
+        "https://github.com/DuncanCos/ia_vocal_app/releases/download/models-v4/opus-mt-tc-big-fr-zle.tar.bz2", 257875412,
+        "fb974ebab700e70d5c1dd83247a74419df1b5828c92bb7b51e3057a7282a1ca7", "CC-BY-4.0"),
     model!("en-fr", "Anglais → français", "trad/opus-mt-en-fr", "", 98790818,
         "87521f9701e5e3762934eb4a208369690ac001797c390f2f4900d4fb953f925a", "Apache-2.0"),
-    model!("ru-fr", "Russe → français", "trad/opus-mt-ru-fr", "", 99036431,
-        "ba654d447b3f4af59a43ab3c88671a414664b7f1bd8992ae815deb66846c9920", "Apache-2.0"),
+    model!("ru-fr", "Russe → français", "trad/opus-mt-tc-big-zle-fr",
+        "https://github.com/DuncanCos/ia_vocal_app/releases/download/models-v4/opus-mt-tc-big-zle-fr.tar.bz2", 259280600,
+        "68a066ea636a5cb89a54012ef76c4be9935de89bb0baec3de5e91f99431befef", "CC-BY-4.0"),
     model!("romanes", "OPUS-MT", "trad/opus-mt-tc-big-itc-itc",
         "https://github.com/DuncanCos/ia_vocal_app/releases/download/models-v3/opus-mt-tc-big-itc-itc.tar.bz2", 267382254,
         "a384914264be72505cb35d9869c2016522cd550683afbfad9f8896d014671040", "CC-BY-4.0"),
@@ -119,8 +127,9 @@ impl Model {
         const TRAD: &str = "Traduire";
         const TOOLS: &str = "Outils";
         match self.key {
-            "parakeet" => (STT, "Reconnaissance précise", "La plus juste. Les sous-titres s'en servent toujours."),
+            "parakeet" => (STT, "Reconnaissance précise", "Devine la langue : les sous-titres s'en servent pour plusieurs langues à la fois, et pour le russe."),
             "nemotron" => (STT, "Reconnaissance rapide", "Écrit pendant que tu parles. Demande aussi la précise."),
+            "cohere" => (STT, "Reconnaissance attentive", "La plus juste, même quand tu articules peu ou qu'il y a du bruit."),
             "canary" => (STT, "Reconnaissance légère", "Moitié moins de mémoire, un peu moins juste."),
             "kokoro" => (VOICE, "28 voix anglaises", "Femmes et hommes, accents américain et britannique."),
             "inflect" => (VOICE, "Voix anglaise rapide", "Une voix d'homme, trois fois plus rapide que les autres."),
@@ -180,6 +189,7 @@ pub fn stt_key(backend: SttBackend) -> &'static str {
         SttBackend::Parakeet => "parakeet",
         SttBackend::Nemotron => "nemotron",
         SttBackend::Canary => "canary",
+        SttBackend::Cohere => "cohere",
     }
 }
 
@@ -245,7 +255,7 @@ pub fn tts_key(lang: Lang, voice: &str) -> &'static str {
 
 /// Modèles nécessaires pour traduire ma voix.
 pub fn mic_models(s: &Settings) -> Vec<&'static str> {
-    let mut keys = vec![vad_key(s.vad), stt_key(s.stt)];
+    let mut keys = vec![vad_key(s.vad), stt_key(s.mic_stt())];
     if s.stt == SttBackend::Nemotron {
         keys.push("parakeet"); // mots isolés, voir stt.rs
     }
@@ -255,7 +265,7 @@ pub fn mic_models(s: &Settings) -> Vec<&'static str> {
 
 /// Modèles nécessaires à l'écoute.
 pub fn listen_models(s: &Settings) -> Vec<&'static str> {
-    let mut keys = vec!["silero", "parakeet"];
+    let mut keys = vec!["silero", stt_key(s.listen_stt().0)];
     for lang in &s.listen_langs {
         let model = lang.get().from.model;
         if !keys.contains(&model) {

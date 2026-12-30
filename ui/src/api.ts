@@ -13,7 +13,7 @@ type VoiceSettings = { [L in Lang as `voice_${L}`]: string };
 export interface Settings extends VoiceSettings {
   lang: Lang;
   speed: number;
-  stt: "parakeet" | "nemotron" | "canary";
+  stt: "parakeet" | "cohere" | "nemotron" | "canary";
   vad: "silero" | "ten";
   threshold: number;
   silence_ms: number;

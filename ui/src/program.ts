@@ -33,7 +33,7 @@ export function useProgram() {
     ];
     void api.snapshot().then((snap) => {
       setData(snap);
-      const stt = ["parakeet", "nemotron", "canary"]; // aucune reconnaissance installée : premier lancement
+      const stt = ["cohere", "parakeet", "nemotron", "canary"]; // aucune reconnaissance installée : premier lancement
       if (!snap.models.some((m) => stt.includes(m.key) && m.installed)) setAsked(["mic", "listen"]);
     }, fail);
     return () => off.forEach((f) => f());

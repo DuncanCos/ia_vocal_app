@@ -18,11 +18,16 @@ vocabulaire partagée est reconvertie en flottants à chaque mot (~10 ms par mot
   encoder.onnx  phrase source -> clés / valeurs d'attention croisée
   decoder.onnx  un mot + caches -> mot suivant (argmax dans le graphe) + cache
 Les deux graphes prennent des lots de taille 1.
+
+Quand les deux langues n'ont presque aucun mot en commun (français et russe), chaque
+graphe ne garde que le vocabulaire de son côté : un quart de moins, même qualité (chrF).
+Les numéros diffèrent alors : vocab.json pour l'entrée, target.json pour la sortie.
 """
 import argparse, json, math, shutil, tempfile
 from pathlib import Path
 import numpy as np, onnx, torch
 from huggingface_hub import hf_hub_download
+from sentencepiece import SentencePieceProcessor
 from onnxruntime.quantization import QuantType, quantize_dynamic
 from torch import nn
 from transformers import MarianMTModel
@@ -47,10 +52,10 @@ class Attention(nn.Module):
 
 
 class Encoder(nn.Module):
-    def __init__(self, m):
+    def __init__(self, m, keep):
         super().__init__()
         e = m.model.encoder
-        self.emb, self.scale = nn.Embedding.from_pretrained(e.embed_tokens.weight.detach().clone()), e.embed_scale
+        self.emb, self.scale = nn.Embedding.from_pretrained(e.embed_tokens.weight.detach()[keep].clone()), e.embed_scale
         self.register_buffer("pos", e.embed_positions.weight.detach().clone())
         self.layers = e.layers
         self.att = nn.ModuleList(Attention(l.self_attn) for l in e.layers)
@@ -65,20 +70,20 @@ class Encoder(nn.Module):
 
 
 class Decoder(nn.Module):
-    def __init__(self, m, pad):
+    def __init__(self, m, pad, keep):
         super().__init__()
         d = m.model.decoder
-        self.emb, self.scale = nn.Embedding.from_pretrained(d.embed_tokens.weight.detach().clone()), d.embed_scale
+        self.emb, self.scale = nn.Embedding.from_pretrained(d.embed_tokens.weight.detach()[keep].clone()), d.embed_scale
         self.register_buffer("pos", d.embed_positions.weight.detach().clone())
         self.layers = d.layers
         self.att = nn.ModuleList(Attention(l.self_attn) for l in d.layers)
         self.cross = nn.ModuleList(Attention(l.encoder_attn) for l in d.layers)
         # Table transposée : sinon l'export la confond avec celle d'entrée (mêmes
         # valeurs), le produit n'a plus de poids constants et reste en flottants.
-        self.register_buffer("head", m.lm_head.weight.detach().T.contiguous().clone())
+        self.register_buffer("head", m.lm_head.weight.detach()[keep].T.contiguous().clone())
         bias = m.final_logits_bias[0].detach().clone()
         bias[pad] = -1e9                       # Marian ne doit jamais produire <pad>
-        self.register_buffer("bias", bias)
+        self.register_buffer("bias", bias[keep])
 
     def forward(self, token, cross, past):
         x = self.emb(token) * self.scale + self.pos[past.shape[2]: past.shape[2] + 1]
@@ -93,9 +98,25 @@ class Decoder(nn.Module):
         return (x[:, -1] @ self.head + self.bias).argmax(-1, keepdim=True), torch.cat(cache)
 
 
+def sides(repo, c):
+    """Numéros utiles à l'entrée et à la sortie, et leur vocabulaire renuméroté."""
+    vocab = json.loads(Path(hf_hub_download(repo, "vocab.json")).read_text(encoding="utf-8"))
+    def side(spm, extra):
+        p = SentencePieceProcessor(hf_hub_download(repo, spm))
+        used = {vocab[x] for i in range(p.get_piece_size()) if (x := p.id_to_piece(i)) in vocab}
+        return sorted(used | extra | {vocab["<unk>"], c.eos_token_id, c.pad_token_id})
+    marks = {i for t, i in vocab.items() if t.startswith(">>")}
+    src, tgt = side("source.spm", marks), side("target.spm", {c.decoder_start_token_id})
+    if len(src) + len(tgt) > 1.5 * len(vocab):   # vocabulaire commun : rien à gagner
+        everything = list(range(len(vocab)))
+        return everything, everything, vocab, None
+    names = {i: t for t, i in vocab.items()}
+    return src, tgt, *({names[old]: new for new, old in enumerate(k)} for k in (src, tgt))
+
+
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("pairs", nargs="*", default=["fr-en", "en-fr", "fr-ru", "ru-fr", "fr-de", "de-fr", "tc-big-itc-itc"])
+    p.add_argument("pairs", nargs="*", default=["fr-en", "en-fr", "fr-ru", "ru-fr", "fr-de", "de-fr", "tc-big-itc-itc", "tc-big-fr-zle", "tc-big-zle-fr"])
     p.add_argument("--out", default="models/trad")
     p.add_argument("--weights", choices=["s8", "u8"], default="s8")
     a = p.parse_args()
@@ -110,7 +131,8 @@ def main():
             m = MarianMTModel.from_pretrained(repo, use_safetensors=False, weights_only=True).eval()
         c = m.config
         ids = torch.arange(100, 109)[None]
-        enc, dec = Encoder(m).eval(), Decoder(m, c.pad_token_id).eval()
+        src, tgt, vocab, target = sides(repo, c)
+        enc, dec = Encoder(m, src).eval(), Decoder(m, c.pad_token_id, tgt).eval()
         with torch.no_grad(), tempfile.TemporaryDirectory() as tmp:
             cross = enc(ids)
             past = torch.randn(2 * c.decoder_layers, c.decoder_attention_heads, 3, c.d_model // c.decoder_attention_heads)
@@ -125,11 +147,15 @@ def main():
                                  weight_type=QuantType.QInt8 if a.weights == "s8" else QuantType.QUInt8,
                                  op_types_to_quantize=["MatMul", "Gemm", "Gather"],
                                  extra_options={"MatMulConstBOnly": True})
-        for f in ("source.spm", "target.spm", "vocab.json"):
-            shutil.copy(hf_hub_download(repo, f), out / f)
+        shutil.copy(hf_hub_download(repo, "source.spm"), out / "source.spm")
+        for name, v in (("vocab.json", vocab), ("target.json", target)):
+            (out / name).unlink(missing_ok=True)
+            if v:
+                (out / name).write_text(json.dumps(v, ensure_ascii=False), encoding="utf-8")
         (out / "config.json").write_text(json.dumps({
             "source": repo, "license": "CC-BY-4.0" if "tc-big" in pair else "Apache-2.0", "layers": c.decoder_layers, "heads": c.decoder_attention_heads,
-            "head_dim": c.d_model // c.decoder_attention_heads, "eos": c.eos_token_id, "start": c.decoder_start_token_id,
+            "head_dim": c.d_model // c.decoder_attention_heads, "source_eos": src.index(c.eos_token_id),
+            "eos": tgt.index(c.eos_token_id), "start": tgt.index(c.decoder_start_token_id),
             "max_length": c.max_position_embeddings}, indent=1) + "\n")
         print(pair, {f.name: round(f.stat().st_size / 1e6, 1) for f in sorted(out.iterdir())}, flush=True)
 

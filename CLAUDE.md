@@ -19,6 +19,9 @@ Traduction vocale en temps réel, Rust + Tauri 2 + React. Remplace la version Py
 - Une langue = une fiche dans `crates/core/src/langs.rs` (traductions, voix, formules), un réglage `voice_xx`, et ses mots dans `ui/src/langs.ts`. L'espagnol, l'italien et le portugais partagent le modèle « romanes », dans les deux sens : `Route::tag` choisit la langue d'arrivée.
 - `Language::phrases` : seulement des formules courantes dont on a vu le modèle se tromper. `text::tidy` retire les tics de sous-titres (tirets, mots doublés, « c'e' »).
 - La langue entendue vient de `whichlang` ; un mot trop court garde celle de la phrase d'avant.
+- Reconnaissance : Cohere par défaut (`Settings::mic_stt`, `listen_stt`), avec la langue donnée à chaque phrase. Parakeet reste pour le russe et pour plusieurs langues entendues à la fois. Sur téléphone, un seul des deux est chargé.
+- `registry::RETIRED` : dossiers de modèles à effacer quand leur remplaçant est installé.
+- Le faux micro de l'émulateur perd des bouts de son : ne pas y juger la reconnaissance.
 - Voix écartées : « dii » et « miro » (usage commercial interdit). Le message « Skip unknown phonemes U+0327 » de Kerstin est sans effet : elle dit bien « ich ».
 - Android 17 interdit à une application de joindre le réseau local : pour servir des modèles à l'émulateur, `adb reverse` et 127.0.0.1.
 - Un nouveau modèle se décrit dans `Model::notes` (`registry.rs`) : rayon, à quoi il sert et ce qui le distingue. L'interface parle de ce que ça fait (« Reconnaissance rapide »), le nom du modèle ne vient qu'en petit.
