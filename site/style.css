@@ -1,61 +1,51 @@
-/* Couleurs et noms repris de l'application (ui/src/style.css, ui/src/lines.tsx). */
-@font-face { font-family: Display; src: url(polices/IAVocalTitre-Bold.woff2) format("woff2"); font-weight: 700; font-display: swap; }
-@font-face { font-family: Texte; src: url(polices/IAVocalTexte-Regular.woff2) format("woff2"); font-weight: 400; font-display: swap; }
-@font-face { font-family: Texte; src: url(polices/IAVocalTexte-Medium.woff2) format("woff2"); font-weight: 500; font-display: swap; }
-@font-face { font-family: Texte; src: url(polices/IAVocalTexte-Bold.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+/* Les deux encres de l'application (ui/src/style.css) : la mienne et celle des autres. */
+@font-face { font-family: Geologica; src: url(polices/geologica-latin-wght-normal.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: Geologica; src: url(polices/geologica-cyrillic-wght-normal.woff2) format("woff2"); font-weight: 100 900; font-display: swap; unicode-range: U+400-4FF; }
 
 :root {
-  --bg: #101016;
-  --panel: #1a1a24;
-  --line: #2e2e3b;
-  --text: #ececf1;
-  --muted: #a9a9bb;
-  --mic: #6a4cf0;
-  --mic-text: #b3a1ff;
-  --listen: #1c659f;
-  --listen-text: #7cc4ff;
-  --voice-2: #ffb86b;
-  color-scheme: dark;
-  font: 400 1.0625rem/1.6 Texte, system-ui, sans-serif;
+  --me: #4a0e1f; --them: #c7deec; --live: #ff6a4d; --ink: #2e0612; --pale: #eaf3f8;
+  font: 400 1.0625rem/1.6 Geologica, system-ui, sans-serif;
 }
+.pale, .ice, .talk { --text: var(--me); --muted: #6e3344; --line: #a9c0d0; --panel: #dceaf3; }
+.pale { background: var(--pale); }
+.ice, .talk { background: var(--them); --line: #8fa9bc; }
+.dark, .pitch, footer { --text: #e7f1f7; --muted: #cfabb5; --line: #7d4a59; background: var(--me); }
+section, footer, .pitch, .talk { color: var(--text); }
+
 * { box-sizing: border-box; margin: 0; }
 html { scroll-behavior: smooth; }
-body { background: var(--bg); color: var(--text); overflow-x: hidden; }
+body { background: var(--me); overflow-x: hidden; }
 .wrap { width: min(100% - 2.5rem, 72rem); margin-inline: auto; }
-h1, h2, h3 { font-family: Display, system-ui, sans-serif; font-weight: 700; line-height: 1.15; text-wrap: balance; }
-h2 { font-size: 1.75rem; }
-h3 { font-size: 1.15rem; }
-p, li { max-width: 66ch; text-wrap: pretty; }
+h1, h2, h3 { font-weight: 600; line-height: 1.12; letter-spacing: -0.025em; text-wrap: balance; }
+h2 { font-size: 2rem; }
+h3 { font-size: 1.2rem; letter-spacing: -0.01em; }
+p, li { max-width: 62ch; text-wrap: pretty; }
 a { color: inherit; text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
 a:hover { text-decoration-thickness: 2px; }
-:focus-visible { outline: 3px solid #fff; outline-offset: 3px; border-radius: 4px; }
+:focus-visible { outline: 3px solid var(--live); outline-offset: 3px; border-radius: 4px; }
 .whole { white-space: nowrap; }
 .small { font-size: 0.94rem; color: var(--muted); }
-.button {
-  display: inline-block; padding: 0.8rem 1.4rem; border-radius: 99px; background: var(--mic); color: #fff;
-  font-weight: 700; text-decoration: none;
-}
-.button:hover { background: #7a5fff; }
+.button { display: inline-block; padding: 1rem 1.8rem; border-radius: 99px; background: var(--live); color: var(--ink); font-weight: 600; text-decoration: none; }
+.button:hover { background: #ff8168; }
 
-.top { display: flex; justify-content: space-between; align-items: center; padding-block: 1.25rem; }
-.brand { display: flex; align-items: center; gap: 0.6rem; font: 700 1.2rem Display, system-ui, sans-serif; text-decoration: none; }
+.top { position: absolute; z-index: 2; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: center; padding: 1.4rem max(1.25rem, calc((100vw - 72rem) / 2)); }
+.brand { display: flex; align-items: center; gap: 0.7rem; font-size: 1.2rem; font-weight: 600; text-decoration: none; color: var(--them); }
+.top > :last-child { color: var(--me); }
 
-/* accueil : la promesse à gauche, la conversation en grand à droite */
-.hero { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 3rem 4.5rem; align-items: center; padding-block: 3.5rem 6rem; }
-.pitch { display: grid; gap: 1.25rem; }
-.hero h1 { font-size: 2.35rem; }
-.act { display: flex; flex-wrap: wrap; align-items: center; gap: 0.9rem 1.4rem; margin-top: 0.5rem; }
-
-.talk { display: grid; gap: 2.4rem; }
-.say { max-width: 34rem; }
+/* accueil : ma moitié et celle des autres, séparées par l'onde */
+.hero { position: relative; display: grid; grid-template-columns: 1fr 1fr; min-height: min(48rem, 100vh); }
+.pitch, .talk { display: flex; flex-direction: column; justify-content: center; padding-block: 7rem 5rem; }
+.pitch { gap: 1.5rem; padding-inline: max(1.25rem, calc((100vw - 72rem) / 2)) 5rem; }
+.talk { gap: 2.2rem; padding-inline: 5rem max(1.25rem, calc((100vw - 72rem) / 2)); }
+.hero h1 { font-size: clamp(2.3rem, 4.1vw, 3.7rem); line-height: 1.04; color: var(--them); }
+.act { display: flex; flex-wrap: wrap; align-items: center; gap: 0.9rem 1.5rem; }
+#onde { position: absolute; z-index: 1; top: 0; left: calc(50% - 60px); width: 120px; height: 100%; }
 .say p { max-width: none; }
-.who { font-size: 0.94rem; font-weight: 700; }
-.src { color: var(--muted); font-size: 1.05rem; }
-.dst { font: 700 clamp(1.7rem, 3.3vw, 2.7rem)/1.14 Display, system-ui, sans-serif; text-wrap: balance; margin-top: 0.2rem; }
-.me .who, .me .dst { color: var(--mic-text); }
-.v1 .who, .v1 .dst { color: var(--listen-text); }
-.v2 .who, .v2 .dst { color: var(--voice-2); }
-.v1, .v2 { margin-left: clamp(0rem, 5vw, 4.5rem); }
+.who { font-size: 0.94rem; font-weight: 600; }
+.src { color: var(--muted); }
+.dst { font-weight: 500; font-size: clamp(1.5rem, 2.5vw, 2.2rem); line-height: 1.14; letter-spacing: -0.025em; text-wrap: balance; margin-top: 0.15rem; }
+.v1 .who, .v1 .dst { color: #1f3fa8; }
+.v2 .who, .v2 .dst { color: #0b5a4c; }
 
 /* la phrase d'abord, sa traduction 0,52 s après : l'attente mesurée du préréglage Équilibré */
 @media (prefers-reduced-motion: no-preference) {
@@ -72,56 +62,52 @@ a:hover { text-decoration-thickness: 2px; }
   .dst { -webkit-mask: linear-gradient(90deg, #000 45%, transparent 55%) 0 0 / 230% 100%; mask: linear-gradient(90deg, #000 45%, transparent 55%) 0 0 / 230% 100%; }
 }
 
-.both { padding-bottom: 6rem; }
-.shot { display: block; width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--line); }
-.ways { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem 4.5rem; margin-top: 2.5rem; }
-.way h2 { margin-bottom: 0.6rem; }
-.mic h2 { color: var(--mic-text); }
-.listen h2 { color: var(--listen-text); }
+.both { padding-block: 6rem; }
+.shot { display: block; width: 100%; height: auto; border-radius: 24px; }
+.ways { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem 4.5rem; margin-top: 3rem; }
+.way h2 { margin-bottom: 0.7rem; }
 
-.phone { display: grid; grid-template-columns: minmax(0, 19rem) minmax(0, 1fr); gap: 2.5rem 4.5rem; align-items: center; padding-bottom: 6rem; }
-.phone img { display: block; width: 100%; height: auto; border-radius: 28px; border: 1px solid var(--line); }
-.phone div { display: grid; gap: 1rem; }
+.phone { display: grid; grid-template-columns: minmax(0, 19rem) minmax(0, 1fr); gap: 2.5rem 6rem; align-items: center; padding-block: 6rem; }
+.phone img { display: block; width: 100%; height: auto; border-radius: 34px; border: 6px solid var(--ink); }
+.phone div { display: grid; gap: 1.1rem; }
+.phone h2 { font-size: clamp(2rem, 4vw, 3.2rem); color: var(--them); }
 
-/* la bande violette du bouton « Ma voix » */
-.get { background: var(--mic); color: #fff; padding-block: 4.5rem; }
-.get h2 { font-size: 2.35rem; margin-bottom: 1.5rem; }
-.files { list-style: none; padding: 0; margin-bottom: 2rem; border-top: 1px solid #9c87ff; }
-.files li {
-  display: grid; grid-template-columns: 1.2fr 1fr auto; gap: 0.4rem 1.5rem; align-items: center;
-  max-width: none; padding-block: 1.1rem; border-bottom: 1px solid #9c87ff;
-}
-.files .button { background: #fff; color: #3a22b0; min-width: 15rem; text-align: center; }
-.files .button:hover { background: #e4deff; }
-.files .yours h3::after { content: " (ton système)"; font-weight: 400; font-family: Texte, system-ui, sans-serif; }
+/* la braise : ce qui est vivant dans l'application, ce qu'on vient chercher ici */
+.get { --text: var(--ink); background: var(--live); padding-block: 5.5rem; }
+.get h2 { font-size: clamp(2.2rem, 5vw, 3.7rem); margin-bottom: 1.6rem; }
+.files { list-style: none; padding: 0; margin-bottom: 2rem; border-top: 1px solid #b03c28; }
+.files li { display: grid; grid-template-columns: 1.2fr 1fr auto; gap: 0.4rem 1.5rem; align-items: center; max-width: none; padding-block: 1.1rem; border-bottom: 1px solid #b03c28; }
+.files .button { background: var(--ink); color: #ffe3dc; min-width: 16rem; text-align: center; }
+.files .button:hover { background: var(--me); }
+.files .yours h3::after { content: " (ton système)"; font-weight: 400; }
+.get :focus-visible { outline-color: var(--ink); }
 .get .wrap > p + p { margin-top: 0.75rem; }
 
-.install { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3rem 4.5rem; padding-block: 5rem; }
+.install { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3.5rem 4.5rem; padding-block: 5.5rem; }
 .install ol { padding-left: 1.3rem; margin-top: 1.25rem; display: grid; gap: 0.9rem; }
-.install li::marker { font-weight: 700; color: var(--mic-text); }
-pre { overflow-x: auto; margin-block: 0.6rem; padding: 0.8rem 1rem; border-radius: 8px; background: var(--panel); font-size: 0.86rem; line-height: 1.7; }
+.install li::marker { font-weight: 600; }
+pre { overflow-x: auto; margin-block: 0.6rem; padding: 0.9rem 1.1rem; border-radius: 14px; background: var(--panel); font-size: 0.86rem; line-height: 1.7; }
 
-.first { padding-bottom: 5.5rem; }
+.first { padding-block: 5.5rem; }
 .first h2 { margin-bottom: 0.6rem; }
-table { margin-block: 1.5rem 1rem; }
-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-th, td { text-align: left; padding: 0.75rem 1rem 0.75rem 0; border-bottom: 1px solid var(--line); }
+table { width: 100%; margin-block: 1.5rem 1rem; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 0.8rem 1rem 0.8rem 0; border-bottom: 1px solid var(--line); }
 thead th { font-weight: 500; color: var(--muted); }
+tbody th { font-weight: 600; }
 
-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.75rem 2rem; padding-block: 2rem 3rem; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.94rem; }
+footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.75rem 2rem; padding-block: 2.2rem 3rem; color: var(--muted); font-size: 0.94rem; }
 footer a { margin-right: 1.25rem; }
 
 @media (max-width: 860px) {
-  .hero { grid-template-columns: minmax(0, 1fr); padding-block: 1.5rem 4rem; }
-  .hero h1 { font-size: clamp(1.8rem, 7.5vw, 2.35rem); }
-  .ways, .install, .phone { grid-template-columns: minmax(0, 1fr); }
-  .phone { padding-bottom: 4rem; }
+  .hero, .ways, .install, .phone, .files li { grid-template-columns: minmax(0, 1fr); }
+  .hero { min-height: 0; }
+  .top > :last-child { color: var(--them); }
+  .pitch { padding: 6.5rem 1.25rem 4.5rem; }
+  .talk { padding: 4.5rem 1.25rem 4rem; }
+  #onde { left: 0; width: 100%; height: 90px; }
+  .both, .phone, .install, .first, .get { padding-block: 4rem; }
   .phone img { max-width: 17rem; margin-inline: auto; }
-  .both { padding-bottom: 4rem; }
-  .install { padding-block: 4rem; }
-  .files li { grid-template-columns: minmax(0, 1fr); }
   .files .button { margin-top: 0.5rem; }
-  .v1, .v2 { margin-left: 1.25rem; }
   table { font-size: 0.94rem; }
   th, td { padding-right: 0.6rem; vertical-align: bottom; }
 }

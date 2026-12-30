@@ -5,25 +5,26 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>IA Vocal : parle français, on t'entend en anglais ou en russe</title>
   <meta name="description" content="Application gratuite qui traduit ta voix en direct dans Discord, les jeux et les appels, et affiche les réponses en sous-titres français. Tout tourne sur ton appareil. Windows, Linux et Android.">
-  <meta name="theme-color" content="#101016">
+  <meta name="theme-color" content="#4a0e1f">
   <meta property="og:title" content="IA Vocal">
   <meta property="og:description" content="Parle français, on t'entend en anglais ou en russe. Gratuit, open source, sur ton appareil.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://ia-vocal.dunkan.xyz/">
   <meta property="og:image" content="https://ia-vocal.dunkan.xyz/images/application.webp">
   <link rel="icon" type="image/png" href="images/icone.png">
-  <link rel="preload" href="polices/IAVocalTitre-Bold.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="polices/geologica-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
   <script src="systeme.js" defer></script>
+  <script src="onde.js" defer></script>
 </head>
 <body>
-  <header class="top wrap">
-    <a class="brand" href="./"><img src="images/icone.png" width="36" height="36" alt="">IA Vocal</a>
+  <header class="top">
+    <a class="brand" href="./"><svg width="30" height="30" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="14" fill="#ff6a4d"/><path d="M14 0a14 14 0 0 1 0 28c4-4.7-4-9.3 0-14s-4-9.3 0-14z" fill="#c7deec"/></svg>IA Vocal</a>
     <a href="https://github.com/DuncanCos/ia_vocal_app">Code source</a>
   </header>
 
   <main>
-    <section class="hero wrap">
+    <section class="hero">
       <div class="pitch">
         <h1>Parle français. Sur Discord, on t'entend en anglais.</h1>
         <p>IA Vocal traduit ta voix en direct, en anglais ou en russe, et affiche en sous-titres français ce qu'on te répond. Tout tourne sur ton appareil, sans carte graphique : ta voix n'est jamais envoyée en ligne.</p>
@@ -31,9 +32,9 @@
           <a class="button" id="principal" href="#telecharger">Choisir mon téléchargement</a>
           <a href="#telecharger" id="autres" hidden>Autres systèmes</a>
         </p>
-        <p class="small">Gratuit et open source. Version 0.1.1, pour Windows, Linux et Android.</p>
+        <p class="small">Gratuit et open source. Version 0.2.0, pour Windows, Linux et Android.</p>
       </div>
-
+      <canvas id="onde" aria-hidden="true"></canvas>
       <div class="talk" role="img" aria-label="Exemple de conversation : tes phrases françaises deviennent de l'anglais, les réponses en anglais et en russe deviennent des sous-titres français.">
         <div class="say me"><span class="who">Moi</span><p class="src">J'arrive, laissez-moi deux minutes.</p><p class="dst">I'm coming, give me two minutes.</p></div>
         <div class="say v1"><span class="who">Voix 1</span><p class="src">Take your time, we still need a healer.</p><p class="dst">Prends ton temps, il nous manque un soigneur.</p></div>
@@ -41,8 +42,8 @@
       </div>
     </section>
 
-    <section class="wrap both">
-      <img class="shot" src="images/application.webp" width="2200" height="1440" loading="lazy" alt="La fenêtre d'IA Vocal : choix du micro, boutons Écoute et Ma voix, et la conversation traduite à droite.">
+    <section class="pale"><div class="wrap both">
+      <img class="shot" src="images/application.webp" width="2200" height="1440" loading="lazy" alt="La fenêtre d'IA Vocal : à gauche, mes phrases traduites en anglais ; à droite, celles des autres en français.">
       <div class="ways">
         <div class="way mic">
           <h2>Ma voix</h2>
@@ -53,34 +54,34 @@
           <p>IA Vocal écoute une application ou tout le PC, atténue la musique de fond et affiche les sous-titres par-dessus tes fenêtres, avec une couleur par voix.</p>
         </div>
       </div>
-    </section>
+    </div></section>
 
-    <section class="wrap phone">
-      <img src="images/telephone.webp" width="720" height="1527" loading="lazy" alt="L'application sur téléphone : la moitié du haut, retournée, montre la conversation en anglais, celle du bas en français.">
+    <section class="dark"><div class="wrap phone">
+      <img src="images/telephone.webp" width="760" height="1611" loading="lazy" alt="L'application sur téléphone : la moitié du haut, retournée, montre la conversation en anglais, celle du bas en français.">
       <div>
         <h2>Face à face, sur téléphone</h2>
         <p>Pose le téléphone entre vous deux. Tu parles français, il dit la traduction en anglais ou en russe. La personne en face répond dans sa langue, et tu lis la réponse en français.</p>
         <p>Chacun a sa moitié d'écran, tournée vers lui et écrite dans sa langue.</p>
         <p class="small">Android ne laisse pas une application écouter les autres : sur téléphone, IA Vocal ne traduit donc ni les appels ni Discord.</p>
       </div>
-    </section>
+    </div></section>
 
     <section class="get" id="telecharger">
       <div class="wrap">
         <h2>Télécharger</h2>
         <ul class="files">
-          <li><h3>Windows 10 et 11</h3><p>Installateur, 9 Mo</p><a class="button" id="windows" href="https://github.com/DuncanCos/ia_vocal_app/releases/download/v0.1.1/ia-vocal_0.1.1_x64-setup.exe">Télécharger le .exe</a></li>
-          <li><h3>Fedora, openSUSE</h3><p>Paquet RPM, 19 Mo</p><a class="button" href="https://github.com/DuncanCos/ia_vocal_app/releases/download/v0.1.1/ia-vocal-0.1.1.x86_64.rpm">Télécharger le .rpm</a></li>
-          <li><h3>Debian 12, Ubuntu 22.04 et après</h3><p>Paquet DEB, 19 Mo</p><a class="button" href="https://github.com/DuncanCos/ia_vocal_app/releases/download/v0.1.1/ia-vocal_0.1.1_amd64.deb">Télécharger le .deb</a></li>
-          <li><h3>Autres Linux</h3><p>AppImage, 97 Mo</p><a class="button" id="linux" href="https://github.com/DuncanCos/ia_vocal_app/releases/download/v0.1.1/ia-vocal_0.1.1_x86_64.AppImage">Télécharger l'AppImage</a></li>
-          <li><h3>Android 9 et après</h3><p>APK ARM 64 bits, 40 Mo</p><a class="button" id="android" href="https://github.com/DuncanCos/ia_vocal_app/releases/download/v0.1.1/ia-vocal_0.1.1_arm64.apk">Télécharger l'APK</a></li>
+          <li><h3>Windows 10 et 11</h3><p>Installateur, 9 Mo</p><a class="button" id="windows" href="https://github.com/DuncanCos/ia_vocal_app/releases/download/v0.2.0/ia-vocal_0.2.0_x64-setup.exe">Télécharger le .exe</a></li>
+          <li><h3>Fedora, openSUSE</h3><p>Paquet RPM, 19 Mo</p><a class="button" href="https://github.com/DuncanCos/ia_vocal_app/releases/download/v0.2.0/ia-vocal-0.2.0.x86_64.rpm">Télécharger le .rpm</a></li>
+          <li><h3>Debian 12, Ubuntu 22.04 et après</h3><p>Paquet DEB, 19 Mo</p><a class="button" href="https://github.com/DuncanCos/ia_vocal_app/releases/download/v0.2.0/ia-vocal_0.2.0_amd64.deb">Télécharger le .deb</a></li>
+          <li><h3>Autres Linux</h3><p>AppImage, 97 Mo</p><a class="button" id="linux" href="https://github.com/DuncanCos/ia_vocal_app/releases/download/v0.2.0/ia-vocal_0.2.0_x86_64.AppImage">Télécharger l'AppImage</a></li>
+          <li><h3>Android 9 et après</h3><p>APK ARM 64 bits, 40 Mo</p><a class="button" id="android" href="https://github.com/DuncanCos/ia_vocal_app/releases/download/v0.2.0/ia-vocal_0.2.0_arm64.apk">Télécharger l'APK</a></li>
         </ul>
         <p>Les versions Windows et Android n'ont pas encore été essayées sur de vrais appareils. Si quelque chose coince, <a class="whole" href="https://github.com/DuncanCos/ia_vocal_app/issues">signale-le ici</a>.</p>
-        <p>Pour vérifier un fichier, compare son empreinte avec <a href="https://github.com/DuncanCos/ia_vocal_app/releases/download/v0.1.1/SHA256SUMS">SHA256SUMS</a>.</p>
+        <p>Pour vérifier un fichier, compare son empreinte avec <a href="https://github.com/DuncanCos/ia_vocal_app/releases/download/v0.2.0/SHA256SUMS">SHA256SUMS</a>.</p>
       </div>
     </section>
 
-    <section class="wrap install">
+    <section class="pale"><div class="wrap install">
       <div>
         <h2>Installer sous Windows</h2>
         <ol>
@@ -94,12 +95,12 @@
         <ol>
           <li>Installe le fichier depuis le dossier où il est téléchargé :
             <pre><code># Fedora
-sudo dnf install ./ia-vocal-0.1.1.x86_64.rpm
+sudo dnf install ./ia-vocal-0.2.0.x86_64.rpm
 # Debian, Ubuntu
-sudo apt install ./ia-vocal_0.1.1_amd64.deb</code></pre>
+sudo apt install ./ia-vocal_0.2.0_amd64.deb</code></pre>
             Pour l'AppImage, rends-la exécutable, puis lance-la :
-            <pre><code>chmod +x ia-vocal_0.1.1_x86_64.AppImage
-./ia-vocal_0.1.1_x86_64.AppImage</code></pre></li>
+            <pre><code>chmod +x ia-vocal_0.2.0_x86_64.AppImage
+./ia-vocal_0.2.0_x86_64.AppImage</code></pre></li>
           <li>Dans Discord, choisis « IA Vocal (micro virtuel) ». Il se crée tout seul au lancement.</li>
         </ol>
       </div>
@@ -111,9 +112,9 @@ sudo apt install ./ia-vocal_0.1.1_amd64.deb</code></pre>
           <li>Touche « Parler français » et autorise le micro.</li>
         </ol>
       </div>
-    </section>
+    </div></section>
 
-    <section class="wrap first">
+    <section class="ice"><div class="wrap first">
       <h2>Au premier lancement</h2>
       <p>L'application te propose un préréglage et télécharge ses modèles, une seule fois. Ensuite, plus besoin d'Internet.</p>
       <table>
@@ -125,12 +126,12 @@ sudo apt install ./ia-vocal_0.1.1_amd64.deb</code></pre>
         </tbody>
       </table>
       <p class="small">Du français vers l'anglais, mesuré sur un PC (Ryzen 5 7640U). L'écoute ajoute jusqu'à 740 Mo.</p>
-    </section>
+    </div></section>
   </main>
 
-  <footer class="wrap">
+  <footer><div class="wrap">
     <p>Logiciel libre sous licence GPL 3.0 ou ultérieure.</p>
     <p><a href="https://github.com/DuncanCos/ia_vocal_app">Code source</a> <a href="https://github.com/DuncanCos/ia_vocal_app/issues">Signaler un problème</a> <a href="https://dunkan.xyz">dunkan.xyz</a></p>
-  </footer>
+  </div></footer>
 </body>
 </html>
