@@ -37,6 +37,8 @@ const STALL: Duration = Duration::from_secs(if cfg!(test) { 1 } else { 30 });
 const PAUSE: Duration = Duration::from_millis(if cfg!(test) { 10 } else { 2000 });
 /// Échecs de suite sans rien recevoir avant d'abandonner.
 const TRIES: u32 = 4;
+/// Vécu : sherpa-onnx republie parfois un modèle sous le même nom.
+const REPLACED: &str = "ce fichier a été remplacé par son éditeur, mets IA Vocal à jour";
 
 pub fn install(model: &Model, models: &Path, cancelled: &dyn Fn() -> bool, progress: Progress) -> Result<()> {
     let target = models.join(model.path);
@@ -80,8 +82,16 @@ fn fetch(model: &Model, part: &Path, cancelled: &dyn Fn() -> bool, progress: Pro
             Err(e) => {
                 // Une coupure ne coûte rien tant que le fichier avance.
                 tries = if size_of(part) > have { 0 } else { tries + 1 };
-                let refused = matches!(e.downcast_ref(), Some(ureq::Error::StatusCode(400..500)));
-                if refused {
+                let status = match e.downcast_ref() {
+                    Some(ureq::Error::StatusCode(code)) => *code,
+                    _ => 0,
+                };
+                // 416 : le serveur a moins d'octets que ce qu'on a déjà.
+                if status == 416 || e.to_string() == REPLACED {
+                    let _ = fs::remove_file(part);
+                    bail!(REPLACED);
+                }
+                if (400..500).contains(&status) {
                     bail!("le serveur refuse ce fichier ({e})");
                 }
                 if cancelled() || tries >= TRIES {
@@ -103,7 +113,7 @@ fn size_of(path: &Path) -> u64 {
 /// connexion figée ne bloque ni l'annulation ni la reprise.
 fn receive(model: &Model, part: &Path, have: u64, cancelled: &dyn Fn() -> bool, progress: Progress) -> Result<()> {
     let (tx, rx) = crossbeam_channel::bounded::<Result<(bool, Vec<u8>)>>(16);
-    let url = model.full_url();
+    let (url, size) = (model.full_url(), model.size);
     std::thread::Builder::new().name("reseau".into()).spawn(move || {
         let read = || -> Result<()> {
             let mut request = ureq::get(url);
@@ -112,6 +122,9 @@ fn receive(model: &Model, part: &Path, have: u64, cancelled: &dyn Fn() -> bool, 
             }
             let mut response = request.call()?;
             let resumed = response.status() == 206;
+            // Le savoir tout de suite, pas après des centaines de Mo.
+            let whole = response.body().content_length().map(|n| n + if resumed { have } else { 0 });
+            ensure!(whole.is_none_or(|n| n == size), REPLACED);
             let mut reader = response.body_mut().as_reader();
             loop {
                 let mut buf = vec![0u8; 1 << 16];
@@ -281,6 +294,21 @@ mod tests {
         assert!(format!("{error:#}").contains("abîmé"), "{error:#}");
         assert_eq!(fs::read_dir(&dir).unwrap().count(), 0);
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_replaced_file_is_noticed_at_once() {
+        let (url, hits) = serve(vec![1; 200_000], Fault::None);
+        for size in [100_000, 300_000] {
+            let dir = folder("remplace");
+            fs::create_dir_all(&dir).unwrap();
+            fs::write(dir.join(".essai.part"), vec![1; 50_000]).unwrap();
+            let error = install(&model("m.onnx", url, &vec![1; size]), &dir, &|| false, &mut |_, _, _| {}).unwrap_err();
+            assert!(format!("{error:#}").contains("remplacé"), "{error:#}");
+            assert_eq!(fs::read_dir(&dir).unwrap().count(), 0);
+            fs::remove_dir_all(dir).unwrap();
+        }
+        assert_eq!(hits.load(Ordering::Relaxed), 2);
     }
 
     #[test]

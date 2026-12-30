@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, on, type AudibleApp, type Devices, type Download, type Entry, type Phase, type Scope, type Settings, type Snapshot } from "./api";
+import { api, type AudibleApp, type Devices, type Phase, type Scope, type Settings } from "./api";
 import { Failure, FailureNote, Select } from "./controls";
 import { DownloadDialog, ListenDialog, ModelsDialog, SettingsDialog, VoiceDialog, megabytes, missingSize } from "./dialogs";
 import { Icon, type IconName } from "./icons";
 import { keyLabel } from "./keys";
 import { Feed } from "./lines";
 import Orb, { type OrbState } from "./Orb";
+import { useProgram } from "./program";
 
 type Panel = "voix" | "ecoute" | "modeles" | "reglages";
 const NAV: [Panel, IconName, string][] = [
   ["voix", "mic", "Ma voix"], ["ecoute", "headphones", "Écoute"], ["modeles", "cube", "Modèles"], ["reglages", "sliders", "Réglages"],
 ];
-const KEPT = 300;
 
 const average = (v: number[]) => Math.round(v.reduce((a, b) => a + b, 0) / v.length);
 
@@ -27,54 +27,25 @@ function status(phase: Phase, speaking: boolean, s: Settings): string {
 }
 
 export default function App() {
-  const [data, setData] = useState<Snapshot | null>(null);
+  const { data, setData, asked, setAsked, download, error, clear, fail, set } = useProgram();
   const [devices, setDevices] = useState<Devices | null>(null);
   const [apps, setApps] = useState<AudibleApp[]>([]);
   const [panel, setPanel] = useState<Panel | null>(new URLSearchParams(location.search).get("dialogue") as Panel | null);
-  const [asked, setAsked] = useState<Scope[] | null>(null); // modèles à télécharger
-  const [download, setDownload] = useState<Download | null>(null);
   const [speaking, setSpeaking] = useState({ mic: false, listen: false });
-  const [error, setError] = useState<string | null>(null);
   const orb = useRef<OrbState>({ mic: false, micLevel: 0, listen: false, listenLevel: 0 });
   const meters = useRef<Record<Scope, HTMLElement | null>>({ mic: null, listen: null });
 
-  const fail = useCallback((e: unknown) => setError(String(e)), []);
-  const set = useCallback((patch: Partial<Settings>) => {
-    // L'interface suit tout de suite ; le programme confirme par « settings ».
-    setData((d) => d && { ...d, view: { ...d.view, settings: { ...d.view.settings, ...patch } } });
-    api.update(patch).catch(fail);
-  }, [fail]);
   const loadDevices = useCallback(() => void api.devices().then(setDevices, fail), [fail]);
   const loadApps = useCallback(() => void api.apps().then(setApps, fail), [fail]);
 
   useEffect(() => {
-    const patch = (p: Partial<Snapshot>) => setData((d) => d && { ...d, ...p });
-    const off = [
-      on("phases", (phases) => patch({ phases })),
-      on("settings", (view) => patch({ view })),
-      on("models", (models) => patch({ models })),
-      on("line", (e: Entry) => setData((d) => d && { ...d, lines: [...d.lines, e].slice(-KEPT) })),
-      on("need-models", (scope) => setAsked([scope])), // par-dessus les réglages ouverts
-      on("download", (d) => {
-        setDownload(d);
-        if (!d.active && !d.error) setAsked(null);
-      }),
-    ];
-    void api.snapshot().then((snap) => {
-      setData(snap);
-      const stt = ["parakeet", "nemotron", "canary"]; // aucune reconnaissance installée : premier lancement
-      if (!snap.models.some((m) => stt.includes(m.key) && m.installed)) setAsked(["mic", "listen"]);
-    }, fail);
     loadDevices();
     loadApps();
     // Un casque branché, un jeu lancé : on relit en revenant sur la fenêtre.
     const reload = () => { loadDevices(); loadApps(); };
     window.addEventListener("focus", reload);
-    return () => {
-      off.forEach((f) => f());
-      window.removeEventListener("focus", reload);
-    };
-  }, [fail, loadDevices, loadApps]);
+    return () => window.removeEventListener("focus", reload);
+  }, [loadDevices, loadApps]);
 
   const micOn = data?.phases.mic.kind === "running";
   const listenOn = data?.phases.listen.kind === "running";
@@ -132,7 +103,7 @@ export default function App() {
   const talk = (onoff: boolean) => () => void api.talk(onoff);
 
   return (
-    <Failure value={{ text: error, clear: () => setError(null) }}>
+    <Failure value={{ text: error, clear }}>
     <div className="home">
       <main>
         <nav>

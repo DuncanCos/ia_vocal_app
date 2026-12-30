@@ -14,7 +14,7 @@ const percent = (v: number) => `${Math.round(v * 100)} %`;
 const millis = (v: number) => `${v} ms`;
 export const megabytes = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1).replace(".", ",")} Go` : `${Math.max(1, Math.round(n / 1e6))} Mo`);
 
-export function VoiceDialog({ s, set, onClose, voices, models, devices, running }: Props & Pick<Snapshot, "voices" | "models"> & { devices: Devices | null; running: boolean }) {
+export function VoiceDialog({ s, set, onClose, voices, models, devices, running, phone }: Props & Pick<Snapshot, "voices" | "models"> & { devices: Devices | null; running: boolean; phone?: boolean }) {
   const list = voices[s.lang === "en" ? 0 : 1];
   const installed = (key: string) => models.find((m) => m.key === key)?.installed ?? true;
   const current = list.find((v) => v.id === (s.lang === "en" ? s.voice_en : s.voice_ru));
@@ -39,10 +39,10 @@ export function VoiceDialog({ s, set, onClose, voices, models, devices, running 
           hint="Accélère un peu la voix quand plusieurs phrases attendent." />
       </Group>
       <Group title="Quand traduire">
-        <div className="segmented" role="radiogroup" aria-label="Déclenchement">
+        {!phone && <div className="segmented" role="radiogroup" aria-label="Déclenchement">
           <button role="radio" aria-checked={!s.ptt} onClick={() => set({ ptt: false })}>Dès que je parle</button>
           <button role="radio" aria-checked={s.ptt} onClick={() => set({ ptt: true })}>Touche maintenue</button>
-        </div>
+        </div>}
         {s.ptt ? (
           <Field label="Touche" hint={devices?.keys_readable === false && (
             <>Ton compte n'a pas le droit de lire le clavier : la touche ne marchera pas, seul le bouton « Maintenir pour parler » de
@@ -249,11 +249,12 @@ export function SettingsDialog({ s, set, onClose, presets, preset, setPresets, m
 }
 
 const WHAT: Record<Scope, string> = { mic: "Traduire ma voix", listen: "Écouter et sous-titrer" };
+const WHAT_PHONE: Record<Scope, string> = { mic: "Traduire ma voix", listen: "Traduire la personne en face" };
 
 /** Premier lancement, ou réglage qui demande un modèle absent. */
-export function DownloadDialog({ scopes, needed, models, download, phases, presets, preset, presetModels, onClose, fail }: {
+export function DownloadDialog({ scopes, needed, models, download, phases, presets, preset, presetModels, onClose, fail, phone }: {
   presets: Preset[]; preset: string | null; presetModels: Record<string, string[]>; scopes: Scope[]; needed: Record<Scope, string[]>; models: ModelInfo[]; download: Download | null; phases: Phases;
-  onClose: () => void; fail: (e: unknown) => void;
+  onClose: () => void; fail: (e: unknown) => void; phone?: boolean;
 }) {
   const [chosen, setChosen] = useState<Scope[]>(scopes);
   const size = (keys: string[]) => missingSize(models, keys);
@@ -273,7 +274,7 @@ export function DownloadDialog({ scopes, needed, models, download, phases, prese
   };
   return (
     <Dialog title="Modèles à télécharger" onClose={onClose}>
-      <p>La reconnaissance, la traduction et la voix tournent sur ton appareil. Il faut les télécharger une fois ; ensuite, plus besoin d'Internet.</p>
+      <p>La reconnaissance, la traduction et la voix tournent sur ton appareil. Il faut les télécharger une fois ; ensuite, plus besoin d'Internet.{phone && " Mieux vaut être en Wi-Fi."}</p>
       {covered ? (
         <div className="progress-box">
           <p>{download.label}{download.unpacking ? " : installation…" : ""}</p>
@@ -283,7 +284,7 @@ export function DownloadDialog({ scopes, needed, models, download, phases, prese
         </div>
       ) : (
         <>
-          {scopes.length > 1 && (
+          {scopes.length > 1 && !phone && (
             <Field label="Préréglage" hint={presets.find((p) => p.name === preset)?.description ?? "Tu pourras en changer plus tard."}>
               <Select value={preset ?? ""} onChange={(name) => name && api.applyPreset(name).catch(fail)}
                 options={[
@@ -293,7 +294,7 @@ export function DownloadDialog({ scopes, needed, models, download, phases, prese
             </Field>
           )}
           {both.map((c) => size(needed[c]) > 0 && (
-            <Check key={c} label={WHAT[c]} checked={chosen.includes(c)} hint={megabytes(size(needed[c]))}
+            <Check key={c} label={(phone ? WHAT_PHONE : WHAT)[c]} checked={chosen.includes(c)} hint={megabytes(size(needed[c]))}
               onChange={(on) => setChosen(on ? [...chosen, c] : chosen.filter((x) => x !== c))} />
           ))}
           {download?.error && <p className="error" role="alert">{download.error} Ce qui est déjà reçu est gardé.</p>}

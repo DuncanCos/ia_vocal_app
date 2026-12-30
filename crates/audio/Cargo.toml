@@ -18,6 +18,10 @@ libpulse-simple-binding = "2.29"
 [dev-dependencies]
 crossbeam-channel = "0.5"
 
+# api-level-28 : usage du son et réglage du micro (minSdkVersion dans tauri.conf.json).
+[target.'cfg(target_os = "android")'.dependencies]
+ndk = { version = "0.9", default-features = false, features = ["audio", "api-level-28"] }
+
 [target.'cfg(windows)'.dependencies]
 wasapi = "0.28"
 windows = { version = "0.62", features = [

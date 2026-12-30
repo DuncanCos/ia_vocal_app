@@ -40,6 +40,15 @@ cargo run --release -p ia-vocal-cli -- --help
 
 Toujours avec `--release` : sans optimisation, tout est dix fois trop lent.
 
+### Android
+
+Il faut le SDK, le NDK, `rustup target add aarch64-linux-android` et un JDK complet (celui d'Android Studio convient). Sur le téléphone, l'écran est partagé en deux : ma moitié, et celle de la personne en face, retournée vers elle.
+
+```bash
+export ANDROID_HOME=~/Android/Sdk NDK_HOME=~/Android/Sdk/ndk/29.0.14206865 JAVA_HOME=…/android-studio/jbr
+npx tauri android build --apk --target aarch64   # x86_64 pour l'émulateur ; APK à signer avec apksigner
+```
+
 ## Vérifier
 
 ```bash

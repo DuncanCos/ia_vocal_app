@@ -82,6 +82,11 @@ pub trait Backend: Send + Sync {
     /// « La touche est-elle enfoncée ? » ; None = illisible (droits), seul le
     /// bouton « maintenir pour parler » marche alors.
     fn key_poller(&self, key: &str) -> Result<Option<KeyPoller>>;
+    /// Haut-parleur et micro côte à côte (téléphone) : le micro est coupé pendant
+    /// qu'une traduction est dite, il faut donc laisser la personne finir.
+    fn takes_turns(&self) -> bool {
+        false
+    }
     /// Ce compte a-t-il le droit de lire le clavier ?
     fn keys_readable(&self) -> bool {
         true

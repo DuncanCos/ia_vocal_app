@@ -16,6 +16,7 @@ pub struct Model {
     /// Dossier (ou fichier) dans le dossier des modèles.
     pub path: &'static str,
     /// Chemin de téléchargement ; .tar.bz2 = archive contenant un dossier `path`.
+    /// Adresse complète = notre copie : sherpa-onnx a déjà republié ces fichiers sous le même nom.
     pub url: &'static str,
     pub size: u64,
     pub sha256: &'static str,
@@ -30,16 +31,17 @@ macro_rules! model {
 
 pub const MODELS: &[Model] = &[
     model!("parakeet", "Parakeet", "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8",
-        "asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2", 488251891,
-        "a2bc508667e1016024d4a335627c1f3d866a0b9e70a2279fed299b18e756e3d1", "CC-BY-4.0"),
+        "https://github.com/DuncanCos/ia_vocal_app/releases/download/models-v2/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2", 488140948,
+        "45894326b0394a80b928be7f80dad937e94275acd0ebbd8de356c95f4d539f9d", "CC-BY-4.0"),
     model!("nemotron", "Nemotron", "sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11",
         "asr-models/sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11.tar.bz2", 475271763,
         "c6bf5e0df765f9d5b43bc9e0536d4b4b3e7d40bdf5ecf13e45f134c51c05ae3a", "NVIDIA Open Model License"),
     model!("canary", "Canary", "sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8",
         "asr-models/sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8.tar.bz2", 153692328,
         "7a38ed8b13f014ad632b09ff8d22e0c6f1359dd046af9235d281dfae841b9ab9", "CC-BY-4.0"),
-    model!("kokoro", "Kokoro", "kokoro-multi-lang-v1_0", "tts-models/kokoro-multi-lang-v1_0.tar.bz2", 349886476,
-        "60703707bc05ccd48d60e1eb723f38b07d6e474795a0b6a588d7220400e0f7a4", "Apache-2.0"),
+    model!("kokoro", "Kokoro", "kokoro-multi-lang-v1_0",
+        "https://github.com/DuncanCos/ia_vocal_app/releases/download/models-v2/kokoro-multi-lang-v1_0.tar.bz2", 349894751,
+        "554078e536e7f426be00f3bda601307dbc26b3baa3607af962abe61fe167c25c", "Apache-2.0"),
     model!("inflect", "Inflect", "vits-inflect-en-micro-v2", "tts-models/vits-inflect-en-micro-v2.tar.bz2", 42956555,
         "ed3c594d9c49b6c64ffe27f4b368ea8a700bcc27ff80610771408ee81cd96574", "Apache-2.0"),
     model!("denis", "Denis", "vits-piper-ru_RU-denis-medium", "tts-models/vits-piper-ru_RU-denis-medium.tar.bz2", 67190991,

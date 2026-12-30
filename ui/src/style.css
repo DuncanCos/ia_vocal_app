@@ -187,3 +187,34 @@ progress::-moz-progress-bar { background: var(--mic); }
 .captions-box { padding: 0.6rem 1.2rem 0.75rem; border-radius: 14px; background: rgb(12 12 16 / 0.8); display: grid; gap: 0.45rem; text-align: center; }
 .caption { font-size: 1.5rem; line-height: 1.3; font-weight: 600; }
 .caption-src { font-size: 0.95rem; color: #c3c3d0; }
+
+/* téléphone : face à face (Face.tsx) */
+.face {
+  height: 100dvh; display: grid; grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.side { display: flex; flex-direction: column; gap: 0.9rem; min-height: 0; padding: 1rem 1.15rem 1.1rem; }
+.side.listen { transform: rotate(180deg); }
+.side ol { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 0.7rem; }
+.side ol > :first-child { margin-top: auto; }
+.side .own { color: var(--muted); font-size: 1rem; }
+.side .heard { font-size: 1.55rem; line-height: 1.3; font-weight: 600; }
+.side.listen .heard { color: var(--mic-text); }
+.side.mic .heard { color: var(--listen-text); }
+.side .empty { color: var(--muted); font-size: 1.1rem; max-width: 19rem; margin: auto; text-align: center; }
+.speak {
+  align-self: center; display: flex; align-items: center; justify-content: center; gap: 0.6rem; width: min(100%, 21rem);
+  padding: 1rem 1.4rem; border-radius: 99px; border-width: 2px; background: var(--raised); font-size: 1.15rem; font-weight: 600;
+}
+.side.mic .speak { border-color: var(--mic); }
+.side.listen .speak { border-color: var(--listen); }
+.speak[aria-pressed="true"] { color: #fff; }
+.side.mic .speak[aria-pressed="true"] { background: #6a4cf0; box-shadow: 0 0 0 calc(var(--level, 0) * 14px) rgb(124 92 255 / 0.35); }
+.side.listen .speak[aria-pressed="true"] { background: #1c659f; box-shadow: 0 0 0 calc(var(--level, 0) * 14px) rgb(58 160 232 / 0.35); }
+.middle { display: flex; align-items: center; gap: 0.4rem; padding: 0.45rem 1rem; background: var(--panel); border-block: 1px solid var(--line); }
+.middle select { flex: 1; background-color: transparent; border-color: transparent; }
+.middle .ghost { padding: 0.6rem; }
+.face-note { position: fixed; left: 50%; top: 50%; transform: translate(-50%, 1.9rem); width: max-content; max-width: calc(100vw - 2rem);
+  padding: 0.6rem 0.9rem; border-radius: 12px; background: var(--raised); font-size: 0.93rem; }
+.face-note.error { background: #43191d; color: #ffd9da; }
+.face dialog { padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }

@@ -131,9 +131,30 @@ impl Ui {
             *slot = Phase { kind, text };
             phases.clone()
         };
+        #[cfg(target_os = "android")]
+        let running = [&now.mic, &now.listen].iter().any(|p| p.kind == Kind::Running);
         self.send("phases", now);
         #[cfg(desktop)]
         crate::tray::refresh(&self.handle);
+        #[cfg(target_os = "android")]
+        self.keep_awake(running);
+    }
+
+    /// Pendant une conversation, personne ne touche l'écran : il ne doit pas s'éteindre.
+    #[cfg(target_os = "android")]
+    fn keep_awake(&self, on: bool) {
+        use tauri::Manager;
+        let Some(window) = self.handle.get_webview_window("main") else { return };
+        let asked = window.with_webview(move |w| {
+            w.jni_handle().exec(move |env, _, webview| {
+                if let Err(e) = env.call_method(webview, "setKeepScreenOn", "(Z)V", &[on.into()]) {
+                    log::warn!("écran allumé : {e}");
+                }
+            });
+        });
+        if let Err(e) = asked {
+            log::warn!("écran allumé : {e}");
+        }
     }
 
     fn engine_event(&self, event: Event) {
@@ -315,6 +336,7 @@ impl App {
         registry::MODELS.iter().map(info).collect()
     }
 
+    #[cfg(desktop)]
     pub fn overlay_wanted(&self) -> bool {
         self.settings().overlay && (self.preview.lock().is_some() || self.engine.running(Scope::Listen))
     }
@@ -398,6 +420,12 @@ impl App {
             crate::show_main(&self.ui.handle);
             return;
         }
+        // Un seul micro : sur téléphone, chacun parle à son tour.
+        #[cfg(mobile)]
+        self.engine.stop(match scope {
+            Scope::Mic => Scope::Listen,
+            Scope::Listen => Scope::Mic,
+        });
         let result = match scope {
             Scope::Mic => self.engine.start_mic(&s),
             Scope::Listen => {

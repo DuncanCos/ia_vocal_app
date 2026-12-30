@@ -9,7 +9,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::thread::JoinHandle;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use anyhow::{anyhow, Result};
 use crossbeam_channel::{bounded, unbounded, Receiver, Sender};
@@ -27,6 +27,7 @@ use crate::vad::Segmenter;
 use crate::voices::VoiceTracker;
 
 const VOICE_THRESHOLD: f32 = 0.5;
+const LONGEST_TURN: Duration = Duration::from_secs(10);
 
 /// État partagé d'une chaîne, lu par l'interface.
 #[derive(Clone, Default)]
@@ -113,6 +114,15 @@ pub fn subtitle(
 pub fn catch_up_speed(speed: f32, waiting_ms: u64) -> f32 {
     let extra = (waiting_ms as f32 - 2000.0).max(0.0) / 1000.0 * 0.05;
     speed * (1.0 + extra.min(0.25))
+}
+
+/// Attend que la personne se taise, au plus `limit` : un bruit continu ne doit
+/// pas empêcher la traduction d'être dite.
+fn wait_for_silence(speaking: &AtomicBool, stop: &AtomicBool, limit: Duration) {
+    let end = Instant::now() + limit;
+    while speaking.load(Ordering::Relaxed) && !stop.load(Ordering::Relaxed) && Instant::now() < end {
+        std::thread::sleep(Duration::from_millis(20));
+    }
 }
 
 pub fn forced_lang(s: &Settings) -> Option<&'static str> {
@@ -245,9 +255,13 @@ impl Engine {
             Ok(())
         })?);
         let (emit, out, halted) = (self.emit.clone(), sink.clone(), stop.clone());
+        let speaking = self.audio.takes_turns().then(|| self.mic_meter.speaking.clone());
         threads.push(worker("lecture", play_rx, stop.clone(), move |chunk: AudioChunk| {
             if let Some(seg) = &chunk.first_of {
                 emit(Event::Line { scope: Scope::Mic, line: seg.line() });
+            }
+            if let Some(speaking) = &speaking {
+                wait_for_silence(speaking, &halted, LONGEST_TURN);
             }
             let played = out.play(&chunk.samples, chunk.sample_rate);
             waiting.fetch_sub(chunk.millis(), Ordering::Relaxed);
@@ -372,6 +386,26 @@ impl Drop for Engine {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_phone_waits_for_its_turn() {
+        let wait = |speaking: &Arc<AtomicBool>, stop: bool, limit: u64| {
+            let t0 = Instant::now();
+            wait_for_silence(speaking, &AtomicBool::new(stop), Duration::from_millis(limit));
+            t0.elapsed().as_millis()
+        };
+        let speaking = Arc::new(AtomicBool::new(false));
+        assert!(wait(&speaking, false, 1000) < 15);
+        speaking.store(true, Ordering::Relaxed);
+        assert!(wait(&speaking, true, 1000) < 15);
+        assert!((100..200).contains(&wait(&speaking, false, 100)));
+        let quiet = speaking.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(100));
+            quiet.store(false, Ordering::Relaxed);
+        });
+        assert!((80..400).contains(&wait(&speaking, false, 5000)));
+    }
 
     #[test]
     fn catch_up_is_bounded() {

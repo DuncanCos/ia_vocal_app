@@ -77,17 +77,20 @@ pub struct Settings {
     pub denoise: bool,
 }
 
+/// Téléphone : on parle à quelqu'un en face, avec moins de mémoire et de calcul.
+const PHONE: bool = cfg!(any(target_os = "android", target_os = "ios"));
+
 impl Default for Settings {
     fn default() -> Self {
         Self {
             lang: Lang::En,
-            voice_en: "af_heart".into(),
+            voice_en: if PHONE { "inflect" } else { "af_heart" }.into(),
             voice_ru: "denis".into(),
             speed: 1.0,
             stt: SttBackend::Parakeet,
             vad: VadModel::Silero,
             threshold: 0.5,
-            silence_ms: 300,
+            silence_ms: if PHONE { 500 } else { 300 },
             ptt: false,
             ptt_key: "f8".into(),
             catch_up: true,
@@ -95,13 +98,13 @@ impl Default for Settings {
             input_device: String::new(),
             output_device: String::new(),
             listen_target: String::new(),
-            listen_lang: HeardLang::Auto,
+            listen_lang: if PHONE { HeardLang::En } else { HeardLang::Auto },
             listen_silence_ms: 500,
             overlay: true,
             overlay_top: false,
             overlay_margin: 8,
-            voices: true,
-            denoise: true,
+            voices: !PHONE,
+            denoise: !PHONE,
         }
     }
 }

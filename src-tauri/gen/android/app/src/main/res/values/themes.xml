@@ -1,0 +1,7 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Toujours sombre, comme l'interface : pas d'éclair blanc au lancement. -->
+    <style name="Theme.ia_vocal" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowBackground">@color/fond</item>
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/fond</item>
+    </style>
+</resources>
